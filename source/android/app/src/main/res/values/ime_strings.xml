@@ -24,4 +24,9 @@
     <string name="ime_key_switch">キーボード切替</string>
     <string name="ime_key_cancel">音声入力をキャンセル</string>
     <string name="ime_key_hide">キーボードを閉じる</string>
+    <string name="ime_key_emoji">絵文字</string>
+    <string name="ime_emoji_close">絵文字パレットを閉じる</string>
+    <string name="ime_emoji_voice_label">音声</string>
+    <string name="ime_emoji_back_to_voice">音声入力に戻る</string>
+    <string name="ime_emoji_category_cd">絵文字カテゴリ %1$s</string>
 </resources>

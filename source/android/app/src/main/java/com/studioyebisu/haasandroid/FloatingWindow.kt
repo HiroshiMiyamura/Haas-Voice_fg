@@ -9,8 +9,10 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import kotlin.math.roundToInt
 
@@ -39,11 +41,33 @@ internal class VoicePillLayout(context: Context, attrs: AttributeSet?) : LinearL
     }
 }
 
-internal class FloatingWindow(private val context: Context) {
+internal class FloatingWindow(private val context: Context, private val onKeyboardChanged: () -> Unit) {
     private val manager = context.getSystemService(WindowManager::class.java)
+    private val host = FrameLayout(context).apply {
+        minimumWidth = 1
+        minimumHeight = 1
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
     val root = (LayoutInflater.from(context)
-        .inflate(R.layout.overlay_floating_pill, android.widget.FrameLayout(context), false) as VoicePillLayout)
-        .apply { clipToOutline = true }
+        .inflate(R.layout.overlay_floating_pill, host, false) as VoicePillLayout)
+        .apply {
+            clipToOutline = true
+            visibility = View.GONE
+        }
+    var keyboardVisible = false
+        private set
+    private var keyboardInset = 0
+    private val legacySensor = if (Build.VERSION.SDK_INT < 30) View(context).apply {
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    } else null
+    private val legacyFrame = Rect()
+    private val legacyLayout = ViewTreeObserver.OnGlobalLayoutListener {
+        val sensor = legacySensor ?: return@OnGlobalLayoutListener
+        sensor.getWindowVisibleDisplayFrame(legacyFrame)
+        val height = context.resources.displayMetrics.heightPixels
+        val inset = legacyKeyboardInset(height, legacyFrame.bottom, dp(100))
+        updateKeyboard(inset > 0, inset)
+    }
     private val prefs = context.voicePrefs
     private var right = prefs.getBoolean("right", true)
     private var fraction = prefs.getFloat("height", .84f)
@@ -57,12 +81,32 @@ internal class FloatingWindow(private val context: Context) {
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
         PixelFormat.TRANSLUCENT,
     ).apply {
         title = "Haas Voice"
+        @Suppress("DEPRECATION")
+        softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
+    }
+    private val hiddenParams = WindowManager.LayoutParams().apply {
+        copyFrom(params)
+        width = 1
+        height = 1
+        gravity = Gravity.BOTTOM or Gravity.getAbsoluteGravity(Gravity.END, View.LAYOUT_DIRECTION_LTR)
+        y = dp(72)
+        flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        alpha = 0f
+    }
+    private val reconcileKeyboard = Runnable {
+        if (Build.VERSION.SDK_INT >= 30 && host.isAttachedToWindow) {
+            val type = WindowInsets.Type.ime()
+            val display = manager.currentWindowMetrics.windowInsets
+            val visible = display.isVisible(type)
+            updateKeyboard(visible, if (visible) display.getInsets(type).bottom else 0)
+        }
     }
 
     private fun dp(n: Int) = (context.resources.displayMetrics.density * n).roundToInt()
@@ -82,10 +126,9 @@ internal class FloatingWindow(private val context: Context) {
         } else {
             Rect(0, dp(28), dm.widthPixels, dm.heightPixels)
         }
-        if (editing && Build.VERSION.SDK_INT >= 30) {
-            val height = manager.currentWindowMetrics.bounds.height()
-            val inset = root.rootWindowInsets?.getInsets(WindowInsets.Type.ime())?.bottom ?: 0
-            val keyboard = if (inset > 0) height - inset else (height * .60f).roundToInt()
+        if (editing) {
+            val height = if (Build.VERSION.SDK_INT >= 30) manager.currentWindowMetrics.bounds.height() else dm.heightPixels
+            val keyboard = if (keyboardInset > 0) height - keyboardInset else (height * .60f).roundToInt()
             if (keyboard >= area.top + diameter + dp(18)) area.bottom = minOf(area.bottom, keyboard)
         }
         area.inset(dp(9), dp(9))
@@ -94,14 +137,50 @@ internal class FloatingWindow(private val context: Context) {
         return area
     }
 
+    fun setVisible(visible: Boolean) {
+        if (visible == (root.visibility == View.VISIBLE)) return
+        root.visibility = if (visible) View.VISIBLE else View.GONE
+        update()
+    }
+
+    fun recheckKeyboard() {
+        if (Build.VERSION.SDK_INT < 30 || !host.isAttachedToWindow) return
+        host.removeCallbacks(reconcileKeyboard)
+        host.postDelayed(reconcileKeyboard, 120L)
+        host.postDelayed(reconcileKeyboard, 400L)
+        host.postDelayed(reconcileKeyboard, 900L)
+    }
+
     fun attach() {
-        root.visibility = View.GONE
+        host.addView(root)
         sync(false, force = true)
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            view.post { if (view.isAttachedToWindow) sync(editing) }
-            insets
+        if (Build.VERSION.SDK_INT >= 30) {
+            host.setOnApplyWindowInsetsListener { _, insets ->
+                reconcileKeyboard.run()
+                recheckKeyboard()
+                insets
+            }
         }
-        manager.addView(root, params)
+        manager.addView(host, hiddenParams)
+        legacySensor?.let { sensor ->
+            val sensorParams = WindowManager.LayoutParams().apply {
+                copyFrom(hiddenParams)
+                title = "Haas Voice IME"
+                height = WindowManager.LayoutParams.MATCH_PARENT
+                gravity = dockGravity(false)
+                y = 0
+            }
+            sensor.viewTreeObserver.addOnGlobalLayoutListener(legacyLayout)
+            manager.addView(sensor, sensorParams)
+        }
+        recheckKeyboard()
+    }
+
+    private fun updateKeyboard(visible: Boolean, inset: Int) {
+        if (keyboardVisible == visible && keyboardInset == inset) return
+        keyboardVisible = visible
+        keyboardInset = inset
+        host.post { if (host.isAttachedToWindow) onKeyboardChanged() }
     }
 
     fun sync(editing: Boolean, force: Boolean = false) {
@@ -144,10 +223,19 @@ internal class FloatingWindow(private val context: Context) {
     }
 
     private fun update() {
-        if (root.isAttachedToWindow) manager.updateViewLayout(root, params)
+        if (host.isAttachedToWindow) {
+            manager.updateViewLayout(host, if (root.visibility == View.VISIBLE) params else hiddenParams)
+        }
     }
 
     fun remove() {
-        if (root.isAttachedToWindow) manager.removeViewImmediate(root)
+        host.removeCallbacks(reconcileKeyboard)
+        legacySensor?.let { sensor ->
+            if (sensor.viewTreeObserver.isAlive) {
+                sensor.viewTreeObserver.removeOnGlobalLayoutListener(legacyLayout)
+            }
+            if (sensor.isAttachedToWindow) manager.removeViewImmediate(sensor)
+        }
+        if (host.isAttachedToWindow) manager.removeViewImmediate(host)
     }
 }

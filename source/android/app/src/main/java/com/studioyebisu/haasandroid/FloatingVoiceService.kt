@@ -76,7 +76,10 @@ class FloatingVoiceService : Service() {
             } else change(State.Idle)
         }
     }
-    private val refresh: () -> Unit = { syncVisibility() }
+    private val refresh: () -> Unit = {
+        if (active) window.recheckKeyboard()
+        syncVisibility()
+    }
     private val preferencesChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == VoiceText.INPUT_ONLY) syncVisibility()
     }
@@ -85,8 +88,8 @@ class FloatingVoiceService : Service() {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 clearPress()
                 cancel()
-                window.root.isVisible = false
-            } else syncVisibility()
+                window.setVisible(false)
+            } else refresh()
         }
     }
 
@@ -94,7 +97,12 @@ class FloatingVoiceService : Service() {
 
     override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>?) {
         super.dump(fd, writer, args)
-        if (::window.isInitialized) writer.println("HaasVoice adjusted_presses=${window.root.adjustedPresses}")
+        if (::window.isInitialized) {
+            writer.println("HaasVoice adjusted_presses=${window.root.adjustedPresses}")
+            if (BuildConfig.DEBUG || args?.contains("visibility") == true) {
+                writer.println("HaasFloat keyboard=${window.keyboardVisible} visible=${window.root.isShown}")
+            }
+        }
         lastLatency?.let { writer.println("HaasVoiceLatency $it") }
     }
 
@@ -108,7 +116,7 @@ class FloatingVoiceService : Service() {
         if (active) return START_NOT_STICKY
         try {
             startNotification()
-            window = FloatingWindow(this)
+            window = FloatingWindow(this, ::syncVisibility)
             pill = VoicePill(window.root)
             session = DictationSession(
                 applicationContext,
@@ -116,7 +124,9 @@ class FloatingVoiceService : Service() {
                     firstFrameMs = SystemClock.elapsedRealtime() - pressedAt
                     pill.haptic()
                 },
-                onLevel = pill::level,
+                onLevel = { level, elapsed ->
+                    if (isDictationUnlocked()) pill.level(level, elapsed) else syncVisibility()
+                },
                 onProcessing = {
                     stoppedAt = SystemClock.elapsedRealtime()
                     val recording = state as? State.Recording
@@ -160,11 +170,21 @@ class FloatingVoiceService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun shouldShow(): Boolean {
+        val direct = HaasAccessibilityService.instance
+        return showFloatingMic(
+            inputOnly = showOnlyWhileTyping,
+            keyboardVisible = window.keyboardVisible,
+            directEditor = direct?.editing,
+            restricted = direct?.restricted == true,
+            unlocked = isDictationUnlocked(),
+            voiceKeyboard = HaasInputMethodService.visible,
+        )
+    }
+
     private fun syncVisibility() {
         if (!active) return
-        val unlocked = isDictationUnlocked()
-        val environment = if (unlocked) HaasAccessibilityService.instance else null
-        if (!unlocked || environment?.restricted == true || HaasInputMethodService.visible) {
+        if (!shouldShow()) {
             clearPress()
             if (state != State.Idle) {
                 session.cancel()
@@ -173,7 +193,8 @@ class FloatingVoiceService : Service() {
                 window.root.keepScreenOn = false
                 pill.idle()
             }
-            window.root.isVisible = false
+            window.root.animate().cancel()
+            window.setVisible(false)
             return
         }
         val undo = (state as? State.Success)?.undo
@@ -190,18 +211,13 @@ class FloatingVoiceService : Service() {
         (destination as? Destination.Editable)?.target?.let {
             if (!it.owner.owns(it.stamp)) it.anchor = null
         }
-        val needsEditor = voicePrefs.getBoolean(VoiceText.INPUT_ONLY, true) && environment != null
-        val visible = !needsEditor || environment?.editing == true || state != State.Idle
-        if (!visible) clearPress()
-        window.sync(environment?.editing == true)
-        if (!window.root.isVisible && visible) {
-            window.root.isVisible = true
+        window.sync(window.keyboardVisible)
+        if (!window.root.isVisible) {
+            window.setVisible(true)
             window.root.animate().cancel()
             window.root.scaleX = .94f
             window.root.scaleY = .94f
             window.root.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
-        } else {
-            window.root.isVisible = visible
         }
     }
 
@@ -229,7 +245,7 @@ class FloatingVoiceService : Service() {
         pressedAt = SystemClock.elapsedRealtime()
         firstFrameMs = -1L
         lastLatency = null
-        if (!active || !isDictationUnlocked()) return false
+        if (!active || !shouldShow()) return false
         if (!HaasEngine.isLoaded && HaasEngine.findModelFile(this) == null) {
             notice("アプリでモデルを準備")
             return false
@@ -259,6 +275,7 @@ class FloatingVoiceService : Service() {
     }
 
     private fun deliver(raw: String) {
+        if (!active || !shouldShow()) return syncVisibility()
         val recognitionMs = SystemClock.elapsedRealtime() - stoppedAt
         val destination = (state as? State.Processing)?.destination ?: return
         val text = VoiceText.format(this, raw)
@@ -294,7 +311,7 @@ class FloatingVoiceService : Service() {
     }
 
     private fun primaryAction() {
-        if (!isDictationUnlocked()) return syncVisibility()
+        if (!shouldShow()) return syncVisibility()
         when (val now = state) {
             is State.Recording -> session.finish()
             is State.Processing, is State.Writing -> Unit

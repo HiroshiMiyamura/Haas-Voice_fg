@@ -1,8 +1,8 @@
 Haas Voice for Android
 © 2026 Studio Yebisu
 
-アプリの利用条件
-Studio Yebisu はアプリと Rust 推論エンジンのソースコードを検証用に公開しています。商業転用禁止は独自に作成した部分に限ります。詳細は Terms.txt をご覧ください。
+アプリのライセンス
+Haas Voice for Android と Rust 推論エンジンは Apache License 2.0 で公開しています。概要は Terms.txt、ライセンス全文は Apache-2.0.txt をご覧ください。
 
 Haas-ja-v1.0 と三値版モデル
 原版の提供元　Third Intelligence
@@ -12,10 +12,10 @@ https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/tree/ca524571ff
 
 Studio Yebisu は原版の重みを三値化し、知識蒸留による調整と格納形式の変更を行いました。非公式の派生版です。アプリは音声認識モデルを初回に別途ダウンロードするか、端末上のファイルから取り込みます。APK にモデルの重みは含まれません。
 
-原版の重みと推論コード、三値版の重みと Hugging Face に同梱の Python コードには Apache License 2.0 が適用されます。これらにアプリ独自の制限は適用されません。全文は同梱の Apache-2.0.txt をご覧ください。
+原版の重みと推論コード、三値版の重みと Hugging Face に同梱の Python コードには Apache License 2.0 が適用されます。全文は同梱の Apache-2.0.txt をご覧ください。
 https://www.apache.org/licenses/LICENSE-2.0
 
-Modified by Studio Yebisu. This unofficial derivative of Haas-ja-v1.0 by Third Intelligence uses ternary quantization, distillation and a different weight storage format. The original weights and inference code, the ternary weights and their published Python scripts remain under Apache License 2.0 (see Apache-2.0.txt). The restrictions on our original app code do not apply to these materials.
+Modified by Studio Yebisu. This unofficial derivative of Haas-ja-v1.0 by Third Intelligence uses ternary quantization, distillation and a different weight storage format. The original weights and inference code, the ternary weights and their published Python scripts remain under Apache License 2.0 (see Apache-2.0.txt).
 
 モデルファイル　haas-ja-ternary.safetensors
 サイズ　174,627,045 bytes

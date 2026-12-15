@@ -7,13 +7,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -24,6 +28,8 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -45,10 +51,22 @@ class HaasInputMethodService : InputMethodService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val state = ImeDictationState<EditorRef>()
+    private val emojiState = ImeEmojiPaletteState()
+    private val emojiTabViews = mutableMapOf<ImeEmojiCategoryId, TextView>()
+    private val buttonAccessibility = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = Button::class.java.name
+        }
+    }
+    private var renderedEmojiCategory: ImeEmojiCategoryId? = null
+    private var renderedEmojiColumns: Int = 0
+    private var renderedEmojiLandscape: Boolean? = null
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 clearPendingAnchor()
+                emojiState.close()
                 state.onScreenOff { session.cancel() }
                 syncVisible()
                 inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
@@ -109,6 +127,10 @@ class HaasInputMethodService : InputMethodService() {
     override fun onCreateInputView(): View {
         val view = layoutInflater.inflate(R.layout.ime_voice_view, null)
         inputView = view
+        emojiTabViews.clear()
+        renderedEmojiCategory = null
+        renderedEmojiColumns = 0
+        renderedEmojiLandscape = null
         val side = view.paddingLeft
         val bottom = view.paddingBottom
         val navigationTarget = (48 * resources.displayMetrics.density + 0.5f).toInt()
@@ -137,15 +159,24 @@ class HaasInputMethodService : InputMethodService() {
             arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
             intArrayOf(Color.rgb(119, 124, 132), Color.rgb(241, 242, 244)),
         )
-        for (id in intArrayOf(R.id.imeUndoBtn, R.id.imeSelectBtn, R.id.imeBackspaceBtn, R.id.imeEnterBtn)) {
+        for (
+            id in intArrayOf(
+                R.id.imeEmojiBtn,
+                R.id.imeUndoBtn,
+                R.id.imeSelectBtn,
+                R.id.imeBackspaceBtn,
+                R.id.imeEnterBtn,
+                R.id.imeEmojiBackspaceBtn,
+            )
+        ) {
             view.findViewById<ImageView>(id).imageTintList = keyColors
         }
-        mic.accessibilityDelegate = object : View.AccessibilityDelegate() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = Button::class.java.name
-            }
-        }
+        view.findViewById<ImageView>(R.id.imeEmojiToggleOffBtn).imageTintList =
+            ColorStateList.valueOf(Color.rgb(114, 240, 202))
+        view.findViewById<ImageView>(R.id.imeEmojiVoiceIcon).imageTintList =
+            ColorStateList.valueOf(Color.rgb(17, 43, 36))
+        mic.accessibilityDelegate = buttonAccessibility
+        view.findViewById<View>(R.id.imeEmojiVoiceBtn).accessibilityDelegate = buttonAccessibility
         mic.setOnClickListener {
             val recording = state.active
             when {
@@ -178,13 +209,29 @@ class HaasInputMethodService : InputMethodService() {
         view.findViewById<View>(R.id.imeEnterBtn).setOnClickListener {
             if (allowsNewline(currentInputEditorInfo)) edit { it.commitText("\n", 1) }
         }
-        view.findViewById<View>(R.id.imeBackspaceBtn).setOnClickListener {
-            if (state.active == null && currentTarget() != null) {
-                state.clearUndo()
-                cancelDictation()
-                sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-            }
+        view.findViewById<View>(R.id.imeEmojiBtn).setOnClickListener {
+            val canEdit = state.active == null && currentTarget() != null
+            emojiState.toggle(canEdit)
+            render()
         }
+        view.findViewById<View>(R.id.imeEmojiToggleOffBtn).setOnClickListener {
+            if (emojiState.close()) render()
+        }
+        view.findViewById<View>(R.id.imeEmojiVoiceBtn).setOnClickListener {
+            if (emojiState.close()) render()
+        }
+        view.findViewById<View>(R.id.imeEmojiBackspaceBtn).setOnClickListener {
+            deleteBackward()
+        }
+        view.findViewById<View>(R.id.imeEmojiHideBtn).setOnClickListener {
+            emojiState.close()
+            render()
+            requestHideSelf(0)
+        }
+        view.findViewById<View>(R.id.imeBackspaceBtn).setOnClickListener {
+            deleteBackward()
+        }
+        setupEmojiPalette(view)
         render()
         return view
     }
@@ -192,6 +239,7 @@ class HaasInputMethodService : InputMethodService() {
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
         clearPendingAnchor()
+        emojiState.close()
         state.onStartInput(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1) { session.cancel() }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
@@ -201,6 +249,7 @@ class HaasInputMethodService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         clearPendingAnchor()
+        emojiState.close()
         state.onStartInputView(
             info?.initialSelStart ?: -1,
             info?.initialSelEnd ?: -1,
@@ -237,6 +286,11 @@ class HaasInputMethodService : InputMethodService() {
         super.onUnbindInput()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        render()
+    }
+
     override fun onDestroy() {
         if (screenReceiverRegistered) {
             screenReceiverRegistered = false
@@ -244,6 +298,10 @@ class HaasInputMethodService : InputMethodService() {
         }
         leaveInput()
         mainHandler.removeCallbacksAndMessages(null)
+        emojiTabViews.clear()
+        renderedEmojiCategory = null
+        renderedEmojiColumns = 0
+        renderedEmojiLandscape = null
         inputView = null
         super.onDestroy()
     }
@@ -318,6 +376,7 @@ class HaasInputMethodService : InputMethodService() {
 
     private fun startDictation() {
         val target = currentTarget() ?: return
+        emojiState.close()
         val recording = state.startDictation(
             target,
             sameEditor = sameEditor(target.editor),
@@ -501,7 +560,10 @@ class HaasInputMethodService : InputMethodService() {
     private fun syncDeviceState() {
         val interactive = isScreenInteractive()
         val locked = isKeyguardLocked()
-        if (!interactive || locked) clearPendingAnchor()
+        if (!interactive || locked) {
+            clearPendingAnchor()
+            emojiState.close()
+        }
         state.onDeviceStateChanged(interactive, locked) { session.cancel() }
         syncVisible()
         if (!state.isUnlocked) inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
@@ -520,8 +582,170 @@ class HaasInputMethodService : InputMethodService() {
         if (isCurrent(target)) action(target.editor.connection)
     }
 
+    private fun deleteBackward() {
+        if (state.active == null && currentTarget() != null) {
+            state.clearUndo()
+            cancelDictation()
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        }
+    }
+
+    private fun commitEmoji(emoji: String) {
+        val canEdit = state.active == null && currentTarget() != null
+        if (!emojiState.canCommitEmoji(canEdit, emoji)) {
+            emojiState.close()
+            render()
+            return
+        }
+        edit { it.commitText(emoji, 1) }
+    }
+
+    private fun setupEmojiPalette(view: View) {
+        val tabBar = view.findViewById<LinearLayout>(R.id.imeEmojiTabs)
+        val tabTextColors = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+            intArrayOf(Color.rgb(17, 43, 36), Color.rgb(229, 231, 235)),
+        )
+        val padH = dp(12)
+        val gap = dp(6)
+        val minTabHeight = dp(40)
+        for ((index, category) in ImeEmojiCatalog.categories.withIndex()) {
+            val tab = TextView(this).apply {
+                text = category.label
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(tabTextColors)
+                gravity = Gravity.CENTER
+                isSingleLine = true
+                setPadding(padH, 0, padH, 0)
+                minHeight = minTabHeight
+                setBackgroundResource(R.drawable.bg_ime_emoji_tab)
+                isClickable = true
+                isFocusable = true
+                contentDescription = getString(R.string.ime_emoji_category_cd, category.label)
+                accessibilityDelegate = buttonAccessibility
+                setOnClickListener {
+                    if (emojiState.selectCategory(category.id)) {
+                        view.findViewById<ScrollView>(R.id.imeEmojiScroll).scrollTo(0, 0)
+                        renderEmojiPalette(
+                            view,
+                            canEdit = state.active == null && currentTarget() != null,
+                        )
+                    }
+                }
+            }
+            val params = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                minTabHeight,
+            ).apply {
+                if (index > 0) marginStart = gap
+            }
+            tabBar.addView(tab, params)
+            emojiTabViews[category.id] = tab
+        }
+
+        val grid = view.findViewById<LinearLayout>(R.id.imeEmojiGrid)
+        grid.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft && emojiState.isOpen) {
+                val canEdit = state.active == null && currentTarget() != null
+                renderEmojiPalette(view, canEdit)
+            }
+        }
+    }
+
+    private fun renderEmojiPalette(view: View, canEdit: Boolean) {
+        emojiState.syncAvailability(canEdit)
+        val showEmoji = canEdit && emojiState.isOpen
+        view.findViewById<View>(R.id.imeVoicePanel).visibility = if (showEmoji) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.imeEmojiPanel).visibility = if (showEmoji) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.imeEmojiBackspaceBtn).isEnabled = canEdit
+        if (!showEmoji) return
+
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val scroll = view.findViewById<ScrollView>(R.id.imeEmojiScroll)
+        val desiredScrollHeight = dp(if (isLandscape) 100 else 152)
+        if (scroll.layoutParams.height != desiredScrollHeight) {
+            scroll.layoutParams = scroll.layoutParams.apply { height = desiredScrollHeight }
+        }
+
+        val selectedId = emojiState.selectedCategoryId
+        for ((id, tab) in emojiTabViews) {
+            val selected = id == selectedId
+            tab.isSelected = selected
+            tab.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+        }
+
+        val grid = view.findViewById<LinearLayout>(R.id.imeEmojiGrid)
+        val columns = computeEmojiColumns(grid)
+        if (renderedEmojiCategory == selectedId &&
+            renderedEmojiColumns == columns &&
+            renderedEmojiLandscape == isLandscape
+        ) {
+            return
+        }
+
+        renderedEmojiCategory = selectedId
+        renderedEmojiColumns = columns
+        renderedEmojiLandscape = isLandscape
+
+        grid.removeAllViews()
+        val items = emojiState.selectedCategory.items
+        val cellHeight = dp(if (isLandscape) 44 else 46)
+        val rowGap = dp(2)
+        val rows = (items.size + columns - 1) / columns
+        for (rowIndex in 0 until rows) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            for (colIndex in 0 until columns) {
+                val itemIndex = rowIndex * columns + colIndex
+                val cellParams = LinearLayout.LayoutParams(0, cellHeight, 1f)
+                if (itemIndex < items.size) {
+                    val item = items[itemIndex]
+                    val cell = TextView(this).apply {
+                        text = item.text
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+                        setTextColor(Color.rgb(241, 242, 244))
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                        setBackgroundResource(R.drawable.bg_ime_emoji_cell)
+                        isClickable = true
+                        isFocusable = true
+                        contentDescription = item.label
+                        accessibilityDelegate = buttonAccessibility
+                        setOnClickListener { commitEmoji(item.text) }
+                    }
+                    row.addView(cell, cellParams)
+                } else {
+                    val spacer = View(this).apply {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }
+                    row.addView(spacer, cellParams)
+                }
+            }
+            val rowParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                if (rowIndex > 0) topMargin = rowGap
+            }
+            grid.addView(row, rowParams)
+        }
+    }
+
+    private fun computeEmojiColumns(grid: View): Int {
+        val density = resources.displayMetrics.density
+        val widthPx = if (grid.width > 0) grid.width else resources.displayMetrics.widthPixels - dp(24)
+        val widthDp = (widthPx / density).toInt()
+        return emojiGridColumns(widthDp)
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
+
     private fun leaveInput() {
         clearPendingAnchor()
+        emojiState.close()
         state.onLeaveInput { session.cancel() }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
@@ -530,6 +754,7 @@ class HaasInputMethodService : InputMethodService() {
 
     private fun resetInput() {
         clearPendingAnchor()
+        emojiState.close()
         state.reset { session.cancel() }
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -580,6 +805,7 @@ class HaasInputMethodService : InputMethodService() {
             contentDescription = getString(if (recording == null) R.string.ime_key_hide else R.string.ime_key_cancel)
         }
         val canEdit = available && recording == null
+        view.findViewById<View>(R.id.imeEmojiBtn).isEnabled = canEdit
         view.findViewById<View>(R.id.imeUndoBtn).isEnabled = canEdit && state.undo != null
         view.findViewById<View>(R.id.imeSelectBtn).isEnabled = canEdit
         for (key in intArrayOf(R.id.imeCommaBtn, R.id.imePeriodBtn)) {
@@ -592,5 +818,6 @@ class HaasInputMethodService : InputMethodService() {
         view.findViewById<View>(R.id.imeBackspaceBtn).isEnabled =
             canEdit
         if (recording == null || processing) view.findViewById<VoiceWaveView>(R.id.imeWaveView).reset()
+        renderEmojiPalette(view, canEdit)
     }
 }

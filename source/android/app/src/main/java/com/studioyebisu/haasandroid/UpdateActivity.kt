@@ -113,11 +113,11 @@ class UpdateActivity : AppCompatActivity() {
 
     private fun showLicenses() {
         val entries = listOf(
-            "利用条件（商業転用禁止）" to "Terms.txt",
-            "アプリと音声認識モデル" to "model.txt",
+            "Haas Voice と Apache 2.0" to "Terms.txt",
+            "音声認識モデルと出典" to "model.txt",
             "Android ライブラリ" to "android.txt",
             "Rust ライブラリ" to "rust.txt",
-            "Apache License 2.0" to "Apache-2.0.txt",
+            "Apache License 2.0 全文" to "Apache-2.0.txt",
         )
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.updates_licenses)

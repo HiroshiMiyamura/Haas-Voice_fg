@@ -240,13 +240,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun chooseVisibility() {
         val prefs = voicePrefs
-        val current = prefs.getBoolean(VoiceText.INPUT_ONLY, true)
+        val current = showOnlyWhileTyping
         MaterialAlertDialogBuilder(this)
             .setTitle("マイクの表示")
-            .setSingleChoiceItems(arrayOf("入力欄を開いたときだけ", "常に表示"), if (current) 0 else 1) { dialog, index ->
+            .setSingleChoiceItems(arrayOf("キーボードを開いたときだけ", "常に表示"), if (current) 0 else 1) { dialog, index ->
                 dialog.dismiss()
                 prefs.edit().putBoolean(VoiceText.INPUT_ONLY, index == 0).apply()
-                if (index == 0 && !hasDirect) showDirectSettings()
                 refresh()
             }
             .setNegativeButton("閉じる", null)
@@ -280,13 +279,15 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.floatSubtitle).text = when {
             !ready -> "モデルを準備すると使えます"
             !running -> "オンにすると他のアプリで使えます"
-            !hasDirect -> "話した後に「コピーする」で使えます"
+            showOnlyWhileTyping -> "キーボードを開くと波形が現れます"
             else -> getString(R.string.under_mic)
         }
-        findViewById<TextView>(R.id.visibilityBtn).apply {
-            isVisible = Build.VERSION.SDK_INT >= 33
-            text = if (hasDirect && voicePrefs.getBoolean(VoiceText.INPUT_ONLY, true)) "入力中だけ表示" else "常に表示"
+        findViewById<TextView>(R.id.holdTip).text = when {
+            !ready -> "録音と音声認識は端末内で行います"
+            !hasDirect -> "話した後に「コピーする」をタップ"
+            else -> getString(R.string.hero_desc)
         }
+        findViewById<TextView>(R.id.visibilityBtn).text = if (showOnlyWhileTyping) "入力中だけ表示" else "常に表示"
         findViewById<TextView>(R.id.directStatus).apply {
             text = if (hasDirect) "オン" else "設定する"
             setTextColor(getColor(if (hasDirect) R.color.haas_mint else R.color.haas_muted))

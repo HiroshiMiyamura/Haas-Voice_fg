@@ -299,14 +299,17 @@ a:hover {
   max-width: 31rem;
   margin-bottom: 18px;
   padding: 15px 18px;
-  border: 1px solid #70533a;
+  border: 1px solid #315149;
   border-radius: 16px;
-  background: #271f19;
+  background: #152320;
   line-height: 1.65;
   scroll-margin-top: 20px;
 }
 
-.protect-note strong,
+.protect-note strong {
+  color: var(--mint);
+}
+
 #release-message {
   color: #ffcf9f;
   font-weight: 700;
@@ -320,6 +323,42 @@ a:hover {
 
 .protect-note a {
   white-space: nowrap;
+}
+
+.screens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 3vw, 36px);
+  max-width: 870px;
+  margin-top: 32px;
+}
+
+.screens figure {
+  min-width: 0;
+  margin: 0;
+}
+
+.screens a,
+.screens img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(10px, 2vw, 22px);
+}
+
+.screens img {
+  box-shadow: 0 0 0 1px #353941;
+}
+
+.screens figcaption {
+  margin-top: 12px;
+  text-align: center;
+  font-size: clamp(.8rem, 2.8vw, 1rem);
+  color: var(--soft);
+}
+
+#tested {
+  scroll-margin-top: 28px;
 }
 
 .hero-copy,

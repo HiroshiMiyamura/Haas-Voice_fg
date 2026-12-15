@@ -10,6 +10,9 @@ import org.json.JSONObject
 internal val Context.voicePrefs: SharedPreferences
     get() = getSharedPreferences("voice", Context.MODE_PRIVATE)
 
+internal val Context.showOnlyWhileTyping: Boolean
+    get() = voicePrefs.getBoolean(VoiceText.INPUT_ONLY, true)
+
 internal object VoiceText {
     const val INPUT_ONLY = "inputOnly"
     const val HAPTICS = "haptics"

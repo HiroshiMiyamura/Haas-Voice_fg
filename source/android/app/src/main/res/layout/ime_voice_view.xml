@@ -10,185 +10,322 @@
     android:paddingBottom="8dp">
 
     <LinearLayout
+        android:id="@+id/imeVoicePanel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="32dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp">
-
-        <TextView
-            android:id="@+id/imeStatusText"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:accessibilityLiveRegion="polite"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:text="@string/ime_status_ready"
-            android:textColor="#CCD0D6"
-            android:textSize="12sp" />
-
-        <com.studioyebisu.haasandroid.VoiceWaveView
-            android:id="@+id/imeWaveView"
-            android:layout_width="76dp"
-            android:layout_height="26dp"
-            android:layout_marginStart="10dp"
-            android:importantForAccessibility="no" />
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <ImageButton
-            android:id="@+id/imeSwitchBtn"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_ime_key"
-            android:contentDescription="@string/ime_key_switch"
-            android:scaleType="center"
-            android:src="@drawable/ic_ime_keyboard" />
+        android:orientation="vertical">
 
         <LinearLayout
-            android:id="@+id/imeMicBtn"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/bg_ime_mic_idle"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:importantForAccessibility="yes"
-            android:minHeight="56dp"
+            android:minHeight="32dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="6dp">
-
-            <ImageView
-                android:id="@+id/imeMicIcon"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:duplicateParentState="true"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_ime_mic" />
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
 
             <TextView
-                android:id="@+id/imeMicLabel"
-                android:layout_width="wrap_content"
+                android:id="@+id/imeStatusText"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="7dp"
-                android:duplicateParentState="true"
-                android:gravity="center"
-                android:importantForAccessibility="no"
-                android:text="@string/ime_mic_start"
-                android:textColor="#112B24"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/ime_status_ready"
+                android:textColor="#CCD0D6"
+                android:textSize="12sp" />
+
+            <com.studioyebisu.haasandroid.VoiceWaveView
+                android:id="@+id/imeWaveView"
+                android:layout_width="76dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="10dp"
+                android:importantForAccessibility="no" />
+
         </LinearLayout>
 
-        <ImageButton
-            android:id="@+id/imeCancelBtn"
-            android:layout_width="52dp"
-            android:layout_height="52dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/bg_ime_key"
-            android:contentDescription="@string/ime_key_hide"
-            android:scaleType="center"
-            android:src="@drawable/ic_ime_hide" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/imeSwitchBtn"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ime_key"
+                android:contentDescription="@string/ime_key_switch"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_keyboard" />
+
+            <LinearLayout
+                android:id="@+id/imeMicBtn"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/bg_ime_mic_idle"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:importantForAccessibility="yes"
+                android:minHeight="56dp"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="6dp">
+
+                <ImageView
+                    android:id="@+id/imeMicIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:duplicateParentState="true"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_ime_mic" />
+
+                <TextView
+                    android:id="@+id/imeMicLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:duplicateParentState="true"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:text="@string/ime_mic_start"
+                    android:textColor="#112B24"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/imeCancelBtn"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_ime_key"
+                android:contentDescription="@string/ime_key_hide"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_hide" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/imeEmojiBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_ime_key"
+                android:padding="0dp"
+                android:contentDescription="@string/ime_key_emoji"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_emoji" />
+
+            <ImageButton
+                android:id="@+id/imeUndoBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_ime_key"
+                android:padding="0dp"
+                android:contentDescription="@string/ime_key_undo"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_undo" />
+
+            <ImageButton
+                android:id="@+id/imeSelectBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_ime_key"
+                android:padding="0dp"
+                android:contentDescription="@string/ime_key_select"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_select" />
+
+            <Button
+                android:id="@+id/imeCommaBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_ime_key"
+                android:padding="0dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:minWidth="0dp"
+                android:text="@string/ime_key_comma"
+                android:textColor="#F1F2F4"
+                android:textSize="23sp" />
+
+            <Button
+                android:id="@+id/imePeriodBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_ime_key"
+                android:padding="0dp"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:minWidth="0dp"
+                android:text="@string/ime_key_period"
+                android:textColor="#F1F2F4"
+                android:textSize="23sp" />
+
+            <ImageButton
+                android:id="@+id/imeBackspaceBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_ime_key"
+                android:padding="0dp"
+                android:contentDescription="@string/ime_key_backspace"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_delete" />
+
+            <ImageButton
+                android:id="@+id/imeEnterBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_ime_key"
+                android:padding="0dp"
+                android:contentDescription="@string/ime_key_enter"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_newline" />
+
+        </LinearLayout>
 
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/imeEmojiPanel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:visibility="gone">
 
-        <ImageButton
-            android:id="@+id/imeUndoBtn"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_ime_key"
-            android:padding="0dp"
-            android:contentDescription="@string/ime_key_undo"
-            android:scaleType="center"
-            android:src="@drawable/ic_ime_undo" />
+        <HorizontalScrollView
+            android:id="@+id/imeEmojiTabScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fadingEdgeLength="14dp"
+            android:overScrollMode="never"
+            android:requiresFadingEdge="horizontal"
+            android:scrollbars="none">
 
-        <ImageButton
-            android:id="@+id/imeSelectBtn"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_ime_key"
-            android:padding="0dp"
-            android:contentDescription="@string/ime_key_select"
-            android:scaleType="center"
-            android:src="@drawable/ic_ime_select" />
+            <LinearLayout
+                android:id="@+id/imeEmojiTabs"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal" />
 
-        <Button
-            android:id="@+id/imeCommaBtn"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_ime_key"
-            android:padding="0dp"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:minWidth="0dp"
-            android:text="@string/ime_key_comma"
-            android:textColor="#F1F2F4"
-            android:textSize="23sp" />
+        </HorizontalScrollView>
 
-        <Button
-            android:id="@+id/imePeriodBtn"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_ime_key"
-            android:padding="0dp"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:minWidth="0dp"
-            android:text="@string/ime_key_period"
-            android:textColor="#F1F2F4"
-            android:textSize="23sp" />
+        <ScrollView
+            android:id="@+id/imeEmojiScroll"
+            android:layout_width="match_parent"
+            android:layout_height="152dp"
+            android:layout_marginTop="6dp"
+            android:fadeScrollbars="false"
+            android:overScrollMode="ifContentScrolls">
 
-        <ImageButton
-            android:id="@+id/imeBackspaceBtn"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="5dp"
-            android:background="@drawable/bg_ime_key"
-            android:padding="0dp"
-            android:contentDescription="@string/ime_key_backspace"
-            android:scaleType="center"
-            android:src="@drawable/ic_ime_delete" />
+            <LinearLayout
+                android:id="@+id/imeEmojiGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
 
-        <ImageButton
-            android:id="@+id/imeEnterBtn"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_ime_key"
-            android:padding="0dp"
-            android:contentDescription="@string/ime_key_enter"
-            android:scaleType="center"
-            android:src="@drawable/ic_ime_newline" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/imeEmojiToggleOffBtn"
+                android:layout_width="52dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ime_key"
+                android:contentDescription="@string/ime_emoji_close"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_emoji" />
+
+            <LinearLayout
+                android:id="@+id/imeEmojiVoiceBtn"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_ime_mic_idle"
+                android:clickable="true"
+                android:contentDescription="@string/ime_emoji_back_to_voice"
+                android:focusable="true"
+                android:gravity="center"
+                android:importantForAccessibility="yes"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp">
+
+                <ImageView
+                    android:id="@+id/imeEmojiVoiceIcon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_ime_mic" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:text="@string/ime_emoji_voice_label"
+                    android:textColor="#112B24"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/imeEmojiBackspaceBtn"
+                android:layout_width="52dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_ime_key"
+                android:contentDescription="@string/ime_key_backspace"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_delete" />
+
+            <ImageButton
+                android:id="@+id/imeEmojiHideBtn"
+                android:layout_width="52dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_ime_key"
+                android:contentDescription="@string/ime_key_hide"
+                android:scaleType="center"
+                android:src="@drawable/ic_ime_hide" />
+
+        </LinearLayout>
 
     </LinearLayout>
 </LinearLayout>
