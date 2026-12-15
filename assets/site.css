@@ -290,6 +290,31 @@ a:hover {
   line-height: 1.35;
 }
 
+.pause-note {
+  max-width: 31rem;
+  padding: 18px 20px;
+  border: 1px solid #70533a;
+  border-radius: 18px;
+  background: #271f19;
+}
+
+.pause-note strong {
+  color: #ffcf9f;
+  font-size: 1.1rem;
+}
+
+.pause-note p {
+  margin: 8px 0;
+  color: var(--text);
+  font-size: .94rem;
+}
+
+.pause-note a {
+  display: inline-block;
+  padding-block: 6px;
+  font-size: .9rem;
+}
+
 .requirements {
   color: var(--muted);
   font-size: .8125rem;

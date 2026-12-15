@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Haas Voice for Android｜いつものキーボードに、声を足す</title>
+<title>Haas Voice for Android｜APK 配布一時停止のお知らせ</title>
 <meta name="description" content="Gboard を開いたまま話すと、カーソルの位置に日本語が入る Android 用の音声入力アプリです。認識は端末内で行います。">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#101115">
@@ -15,15 +15,15 @@
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:site_name" content="Haas Voice">
-<meta property="og:title" content="Haas Voice for Android">
-<meta property="og:description" content="いつものキーボードに、声を足す。認識は端末内で行う、Android 用の日本語音声入力です。">
+<meta property="og:title" content="Haas Voice for Android｜APK 配布一時停止中">
+<meta property="og:description" content="現在、APK の配布と更新を停止しています。実機デモと配布状況をご覧いただけます。">
 <meta property="og:url" content="https://yebisu0529-ship-it.github.io/Haas-Voice/">
 <meta property="og:image" content="https://yebisu0529-ship-it.github.io/Haas-Voice/assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Haas Voice のアイコンと、ミント色の音声の波形">
 <meta name="twitter:card" content="summary_large_image">
-<script src="assets/release.js" defer></script>
+
 </head>
 <body>
 <a class="skip" href="#main">本文へ移動</a>
@@ -36,8 +36,8 @@
     </span>
     <nav class="nav" aria-label="ページ内">
       <a href="#demo">実演</a>
-      <a href="#how">使い方</a>
-      <a href="#privacy">安全性</a>
+      <a href="#how">お知らせ</a>
+      <a href="#privacy">権限</a>
       <a href="#faq">FAQ</a>
       <a href="#download">配布情報</a>
     </nav>
@@ -53,14 +53,10 @@
         <h1 class="headline" id="hero-title"><span>いつもの</span><span>キーボードに、</span><span>声を足す。</span></h1>
         <p class="lede">Gboard を開いたまま話すと、カーソルの位置に日本語が入ります。認識は端末内で行います。</p>
 
-        <div class="get">
-          <a class="download" href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/latest/download/Haas-Voice-Android.apk" type="application/vnd.android.package-archive">
-            <span class="download-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 4.5V15m0 0-4.25-4.25M12 15l4.25-4.25M5.5 19.5h13"/></svg></span>
-            <span class="download-label">APK をダウンロード</span>
-            <span class="download-meta"><span data-release="version">v0.3.0</span> · <span data-release="size">約6 MB</span></span>
-          </a>
-          <p class="requirements">Android 8.0 以上・arm64-v8a<span class="sep" aria-hidden="true">／</span>推奨は Android 13 以降<br>初回に認識モデル（約167 MiB）が必要です。</p>
-          <p class="alternate"><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases">すべての版を GitHub Releases で見る</a></p>
+        <div class="get pause-note" role="status">
+          <strong>APK の配布を一時停止しています</strong>
+          <p>v0.3.0 は Google Play プロテクトの検査でブロックされました。取得済みの APK はインストールしないでください。</p>
+          <a href="#how">確認できていることと対応を見る ↓</a>
         </div>
 
         <div class="handoff">
@@ -68,7 +64,7 @@
           <p><strong>スマートフォンで開く</strong>Android 端末のカメラで読み取ると、このページが開きます。</p>
         </div>
 
-        <p class="indie">個人開発のアプリです。Google Play の外で配布しています。</p>
+        <p class="indie">個人開発のアプリです。現在は実機デモをご覧いただけます。</p>
       </div>
 
       <figure class="demo" id="demo" aria-labelledby="demo-title">
@@ -90,22 +86,10 @@
 
   <section class="section" id="how" aria-labelledby="how-title">
     <div class="wrap">
-      <h2 class="section-title" id="how-title">使い方</h2>
-      <ol class="steps" role="list">
-        <li class="step">
-          <h3>インストール</h3>
-          <p>ダウンロードした APK を開いてインストールします。許可を求められたら、使ったブラウザにだけ許可します。</p>
-        </li>
-        <li class="step">
-          <h3>初回の準備</h3>
-          <p>アプリで日本語の認識モデル（約167 MiB）をダウンロードします。Gboard で使うには「フロートマイク」と「直接入力」をオンにします。</p>
-        </li>
-        <li class="step">
-          <h3>話して入力</h3>
-          <p>入力欄を開き、画面の端のミント色の波形をタップ。赤い点が明るくなったら話し、✓ でカーソルの位置に入力します。</p>
-        </li>
-      </ol>
-      <p class="aside">短い一言なら、波形を長押しして話し、指を離せば確定します。キーボードごと切り替える専用の「Haas-ja 音声入力」も使えます。</p>
+      <h2 class="section-title" id="how-title">配布に関するお知らせ</h2>
+      <p class="statement">2026年12月16日、Galaxy S26 Ultra で v0.3.0 の更新を試した際、Google Play プロテクトがインストールをブロックしました。原因は確認中です。GitHub での APK 配布とアプリからの更新提供を停止しました。</p>
+      <p class="aside">APK をダウンロード済みの方は、インストールせず削除してください。インストール済みの場合は使用を中止し、端末の設定からアンインストールしてください。Google Play プロテクトは有効のままにしてください。</p>
+      <p class="aside"><a href="https://support.google.com/googleplay/answer/2812853?hl=ja">Google Play プロテクトについて</a></p>
     </div>
   </section>
 
@@ -124,7 +108,7 @@
 
   <section class="section" id="privacy" aria-labelledby="privacy-title">
     <div class="wrap">
-      <h2 class="section-title" id="privacy-title">安全性とプライバシー</h2>
+      <h2 class="section-title" id="privacy-title">アプリが使用する権限と通信</h2>
       <p class="statement">音声は端末内で文字にします。録音と認識の履歴はファイルに保存しません。単語登録と設定は端末内に保存します。</p>
       <dl class="facts">
         <div class="fact">
@@ -137,11 +121,11 @@
         </div>
         <div class="fact">
           <dt>通信と更新</dt>
-          <dd>認識モデルは Hugging Face から、更新情報と APK は GitHub から取得します。初期設定では新しい版をお知らせし、「更新する」を押したときに APK を取得します。自動更新はオフです。</dd>
+          <dd>認識モデルの取得に Hugging Face、更新の確認と APK の取得に GitHub を使う設計です。現在は更新版の提供を停止しています。</dd>
         </div>
         <div class="fact">
-          <dt>APK の入手</dt>
-          <dd>Google Play の外で配布しています。入手はこのページか GitHub Releases からにしてください。インストールの許可は、信頼できる配布元にだけ与えます。端末全体のセキュリティ設定を下げる必要はありません。</dd>
+          <dt>インストールの許可</dt>
+          <dd>アプリ内の更新に使います。配布停止中は許可を追加しないでください。</dd>
         </div>
       </dl>
     </div>
@@ -152,34 +136,16 @@
       <h2 class="section-title" id="faq-title">よくある質問</h2>
       <div class="faq">
         <details>
-          <summary>対応している端末は？</summary>
-          <p>Android 8.0 以上で、arm64-v8a に対応した端末です。推奨は Android 13 以降です。試験は Galaxy S26 Ultra（Android 17）で行っています。ほかの機種での動作は確かめていません。</p>
+          <summary>配布停止の対象はどのファイルですか？</summary>
+          <p>Haas Voice for Android v0.3.0 の Haas-Voice-Android.apk です。アプリのパッケージ名は com.studioyebisu.haasandroid です。古いダウンロードリンクから取得した場合もインストールしないでください。</p>
         </details>
         <details>
-          <summary>「制限付き設定」と出て、直接入力をオンにできません</summary>
-          <p>Android 13 以降では、ブラウザから入れたアプリのユーザー補助が制限されることがあります。入手元を信頼でき、入力欄の読み書きに同意する場合のみ、Haas Voice の「アプリ情報」のメニューから「制限付き設定を許可」を選んでください。許可せずにアプリ内のメモを使うこともできます。</p>
+          <summary>音声入力の動画は実機のものですか？</summary>
+          <p>はい。検証用のメモに実際に音声で入力した画面です。操作を紹介する動画であり、安全性を保証するものではありません。</p>
         </details>
         <details>
-          <summary>新しい版に更新するには？</summary>
-          <p>お知らせをタップするか、右上の設定から「アプリ更新」→「今すぐ確認」を開きます。「更新する」を押し、Android の確認に従ってください。端末の通知がオフでも、アプリ内にお知らせが出ます。ここから最新の APK をダウンロードして上書きする方法もあります。</p>
-          <p>Android 12 以降では、自動更新も選べます。インストールの許可が必要で、機種によっては確認が表示されます。お知らせと自動更新を両方オフにすると定期確認が止まります。</p>
-        </details>
-        <details>
-          <summary>入力欄に文字が入りません</summary>
-          <p>録音中に入力先や文章、選択範囲が変わったときや、書き込みを確かめられないアプリでは、別の場所に入らないよう直接入力を見送り、「コピーする」を表示します。必要なときだけタップして貼り付けてください。</p>
-        </details>
-        <details>
-          <summary>Gboard 以外のキーボードでも使えますか？</summary>
-          <p>動作を確かめているのは Gboard です。キーボードごと切り替える専用の「Haas-ja 音声入力」もあります。</p>
-        </details>
-        <details>
-          <summary>通信なしで使えますか？</summary>
-          <p>モデルを入れた後は、音声の認識に通信を使いません。モデルのダウンロードと更新の確認には通信を使います。</p>
-        </details>
-        <details>
-          <summary>「アプリのスキャンをおすすめします」と出ました</summary>
-          <p>Google Play プロテクトは、初回のインストールや更新時に確認を求めることがあります。「アプリをスキャン」を選ぶと APK が Google に送信されます。配布元と画面の説明を確認し、送信に同意する場合だけ進めてください。警告が出た場合はインストールを中止してください。</p>
-          <p><a href="https://support.google.com/googleplay/answer/2812853?hl=ja">Google Play プロテクトの説明</a></p>
+          <summary>配布再開はいつですか？</summary>
+          <p>再開日は未定です。状況が変わった際はこのページでお知らせします。</p>
         </details>
       </div>
     </div>
@@ -189,28 +155,21 @@
     <div class="wrap source-layout">
       <div>
         <h2 class="section-title" id="download-title">配布情報とライセンス</h2>
-        <p class="source-text">Studio Yebisu が署名した APK を配布しています。アプリと認識エンジンのソースコードは非公開です。モデルと各ライブラリにはそれぞれのライセンスが適用されます。</p>
+        <p class="source-text">Studio Yebisu が開発しています。アプリと認識エンジンのソースコードは非公開です。モデルと各ライブラリにはそれぞれのライセンスが適用されます。</p>
         <ul class="links" role="list">
-          <li><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases">更新履歴と APK（GitHub Releases）</a></li>
           <li><a href="https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary">Haas-ja 三値版モデル（Hugging Face）</a></li>
           <li><a href="licenses/model.txt">原モデルと変更内容</a></li>
           <li><a href="licenses/android.txt">Android ライブラリ</a> · <a href="licenses/rust.txt">Rust ライブラリ</a></li>
           <li><a href="licenses/Apache-2.0.txt">Apache License 2.0 全文</a></li>
-          <li><a href="release.json">配布中の版の情報（JSON）</a></li>
+          <li><a href="release.json">配布状況（JSON）</a></li>
         </ul>
       </div>
       <div class="release-panel">
-        <p class="release-heading">Android 8.0 以上・arm64-v8a</p>
-        <dl class="release" data-release-list hidden>
-          <div data-release-row><dt>バージョン</dt><dd data-release="version"></dd></div>
-          <div data-release-row><dt>サイズ</dt><dd data-release="bytes"></dd></div>
-          <div data-release-row><dt>SHA-256</dt><dd><code data-release="sha256"></code></dd></div>
-          <div><dt>署名証明書の SHA-256</dt><dd><code>2a5a60065374cb5704a41d54b0578f0d452e0b0d494f7297f5931c1877c9d086</code></dd></div>
+        <p class="release-heading">配布停止中のファイル</p>
+        <dl class="release">
+          <div><dt>バージョン</dt><dd>v0.3.0</dd></div>
+          <div><dt>対象 APK の SHA-256</dt><dd><code>eb3910e65094548367b97c0aa889d6fee78ffb3a346442e2b1d9fedc03e78043</code></dd></div>
         </dl>
-        <a class="download download-compact" href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/latest/download/Haas-Voice-Android.apk" type="application/vnd.android.package-archive">
-          <span class="download-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 4.5V15m0 0-4.25-4.25M12 15l4.25-4.25M5.5 19.5h13"/></svg></span>
-          <span class="download-label">APK をダウンロード</span>
-        </a>
       </div>
     </div>
   </section>
