@@ -1,0 +1,27 @@
+Haas Voice for Android
+© 2026 Studio Yebisu
+
+このアプリは Studio Yebisu が開発・配布しています。アプリと推論エンジンのソースコードは非公開です。以下のモデルと、別紙に記載した第三者のライブラリには、それぞれのライセンスが適用されます。
+
+日本語音声認識モデル
+
+原版　Haas-ja-v1.0
+提供元　Third Intelligence
+https://huggingface.co/third-intelligence/Haas-ja-v1.0
+
+三値版　Haas-ja-v1.0-Ternary
+変更・配布　Studio Yebisu
+https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary
+
+Studio Yebisu は原版の認識モデルの重みを三値化し、知識蒸留で調整した後、格納形式を変更しました。アプリはモデルを初回に別途ダウンロードするか、端末上のファイルから読み込みます。
+
+Modified by Studio Yebisu. This derivative model uses ternary quantization, distillation and a different weight storage format. The original and derived model weights are licensed under the Apache License, Version 2.0. See Apache-2.0.txt and https://www.apache.org/licenses/LICENSE-2.0 for the full terms.
+
+ファイル名　haas-ja-ternary.safetensors
+サイズ　174,627,045 bytes
+SHA-256　d213d05ce39b86a345ed165eec036d3620b040c0945ca66508297b98d3b5d84f
+
+第三者ライブラリ
+Android / JVM　android.txt
+Rust　rust.txt
+Apache License, Version 2.0　Apache-2.0.txt
