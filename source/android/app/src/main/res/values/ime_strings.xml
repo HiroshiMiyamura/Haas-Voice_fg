@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ime_status_ready">タップで録音 · 長押しは離して確定</string>
+    <string name="ime_status_recording">録音中</string>
+    <string name="ime_status_processing">音声を文字に変換中</string>
+    <string name="ime_status_restricted">この入力欄では音声入力できません</string>
+    <string name="ime_status_cancelled">音声入力を取り消しました</string>
+    <string name="ime_status_editor_changed">入力位置が変わったため取り消しました</string>
+    <string name="ime_status_editor_unavailable">この入力欄の位置を確認できません</string>
+    <string name="ime_status_no_voice">音声を聞き取れませんでした</string>
+    <string name="ime_status_insert_failed">文字を入力できませんでした</string>
+    <string name="ime_status_inserted">音声を入力しました</string>
+    <string name="ime_status_undo_unavailable">入力位置か内容が変わっています</string>
+    <string name="ime_status_undone">直前の音声入力を元に戻しました</string>
+    <string name="ime_mic_start">音声入力</string>
+    <string name="ime_mic_finish">録音を確定</string>
+    <string name="ime_mic_processing">変換中</string>
+    <string name="ime_key_undo">直前の音声入力を取り消す</string>
+    <string name="ime_key_select">すべて選択</string>
+    <string name="ime_key_comma">、</string>
+    <string name="ime_key_period">。</string>
+    <string name="ime_key_backspace">削除</string>
+    <string name="ime_key_enter">改行</string>
+    <string name="ime_key_switch">キーボード切替</string>
+    <string name="ime_key_cancel">音声入力をキャンセル</string>
+    <string name="ime_key_hide">キーボードを閉じる</string>
+</resources>

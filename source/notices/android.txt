@@ -1,0 +1,170 @@
+Haas Voice for Android - Third-Party Android / JVM Software Notices
+====================================================================
+
+This file lists the third-party Android and JVM runtime libraries
+included in the Haas Voice for Android release APK
+(Gradle configuration: :app releaseRuntimeClasspath).
+
+All third-party Android / JVM runtime libraries listed below are
+distributed under the Apache License, Version 2.0 (SPDX: Apache-2.0).
+The complete text of the Apache License, Version 2.0 is provided in
+the accompanying file:
+
+  Apache-2.0.txt
+
+Total resolved runtime classpath coordinates: 66
+  - Packaged binary libraries (AAR / JAR): 60
+  - BOM / multiplatform metadata coordinates: 6
+
+No separate third-party NOTICE files were present in the packaged
+AAR or JAR archives listed below. The bundled LICENSE.txt files in
+androidx.core:core:1.15.0 and androidx.core:core-ktx:1.15.0 contain
+the standard Apache License, Version 2.0 terms (see Apache-2.0.txt).
+
+--------------------------------------------------------------------
+1. AndroidX (Jetpack) Libraries
+--------------------------------------------------------------------
+Copyright / Project: The Android Open Source Project
+Homepage:            https://developer.android.com/jetpack/androidx
+License:             Apache License, Version 2.0 (see Apache-2.0.txt)
+Notice:              No separate NOTICE file in packaged archives.
+
+Included artifacts (53):
+  - androidx.activity:activity:1.9.3 (AAR)
+  - androidx.activity:activity-ktx:1.9.3 (AAR, direct)
+  - androidx.annotation:annotation:1.8.1 (metadata)
+  - androidx.annotation:annotation-experimental:1.4.1 (AAR)
+  - androidx.annotation:annotation-jvm:1.8.1 (JAR)
+  - androidx.appcompat:appcompat:1.7.0 (AAR, direct)
+  - androidx.appcompat:appcompat-resources:1.7.0 (AAR)
+  - androidx.arch.core:core-common:2.2.0 (JAR)
+  - androidx.arch.core:core-runtime:2.2.0 (AAR)
+  - androidx.cardview:cardview:1.0.0 (AAR)
+  - androidx.collection:collection:1.4.2 (metadata)
+  - androidx.collection:collection-jvm:1.4.2 (JAR)
+  - androidx.concurrent:concurrent-futures:1.1.0 (JAR)
+  - androidx.constraintlayout:constraintlayout:2.0.1 (AAR)
+  - androidx.constraintlayout:constraintlayout-solver:2.0.1 (JAR)
+  - androidx.coordinatorlayout:coordinatorlayout:1.1.0 (AAR)
+  - androidx.core:core:1.15.0 (AAR) [bundles Apache-2.0 text: META-INF/androidx/core/core/LICENSE.txt]
+  - androidx.core:core-ktx:1.15.0 (AAR, direct) [bundles Apache-2.0 text: META-INF/androidx/core/core-ktx/LICENSE.txt]
+  - androidx.cursoradapter:cursoradapter:1.0.0 (AAR)
+  - androidx.customview:customview:1.1.0 (AAR)
+  - androidx.documentfile:documentfile:1.0.0 (AAR)
+  - androidx.drawerlayout:drawerlayout:1.1.1 (AAR)
+  - androidx.dynamicanimation:dynamicanimation:1.0.0 (AAR)
+  - androidx.emoji2:emoji2:1.3.0 (AAR)
+  - androidx.emoji2:emoji2-views-helper:1.3.0 (AAR)
+  - androidx.fragment:fragment:1.5.4 (AAR)
+  - androidx.interpolator:interpolator:1.0.0 (AAR)
+  - androidx.legacy:legacy-support-core-utils:1.0.0 (AAR)
+  - androidx.lifecycle:lifecycle-common:2.6.2 (JAR)
+  - androidx.lifecycle:lifecycle-livedata:2.6.2 (AAR)
+  - androidx.lifecycle:lifecycle-livedata-core:2.6.2 (AAR)
+  - androidx.lifecycle:lifecycle-process:2.6.2 (AAR)
+  - androidx.lifecycle:lifecycle-runtime:2.6.2 (AAR)
+  - androidx.lifecycle:lifecycle-runtime-ktx:2.6.2 (AAR)
+  - androidx.lifecycle:lifecycle-viewmodel:2.6.2 (AAR)
+  - androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2 (AAR)
+  - androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.2 (AAR)
+  - androidx.loader:loader:1.0.0 (AAR)
+  - androidx.localbroadcastmanager:localbroadcastmanager:1.0.0 (AAR)
+  - androidx.print:print:1.0.0 (AAR)
+  - androidx.profileinstaller:profileinstaller:1.3.1 (AAR)
+  - androidx.recyclerview:recyclerview:1.1.0 (AAR)
+  - androidx.resourceinspection:resourceinspection-annotation:1.0.1 (JAR)
+  - androidx.savedstate:savedstate:1.2.1 (AAR)
+  - androidx.savedstate:savedstate-ktx:1.2.1 (AAR)
+  - androidx.startup:startup-runtime:1.1.1 (AAR)
+  - androidx.tracing:tracing:1.2.0 (AAR)
+  - androidx.transition:transition:1.5.0 (AAR)
+  - androidx.vectordrawable:vectordrawable:1.1.0 (AAR)
+  - androidx.vectordrawable:vectordrawable-animated:1.1.0 (AAR)
+  - androidx.versionedparcelable:versionedparcelable:1.1.1 (AAR)
+  - androidx.viewpager:viewpager:1.0.0 (AAR)
+  - androidx.viewpager2:viewpager2:1.0.0 (AAR)
+
+--------------------------------------------------------------------
+2. Material Components for Android
+--------------------------------------------------------------------
+Copyright / Project: The Android Open Source Project
+Homepage:            https://github.com/material-components/material-components-android
+License:             Apache License, Version 2.0 (see Apache-2.0.txt)
+Notice:              No separate NOTICE file in packaged archive.
+
+Included artifacts (1):
+  - com.google.android.material:material:1.12.0 (AAR, direct)
+
+--------------------------------------------------------------------
+3. Google Error Prone Annotations
+--------------------------------------------------------------------
+Copyright:           Copyright 2015 The Error Prone Authors.
+Organization:        Google LLC
+Homepage:            https://errorprone.info
+License:             Apache License, Version 2.0 (see Apache-2.0.txt)
+Notice:              No separate NOTICE file in packaged archive.
+
+Included artifacts (1):
+  - com.google.errorprone:error_prone_annotations:2.15.0 (JAR)
+
+--------------------------------------------------------------------
+4. Google Guava ListenableFuture
+--------------------------------------------------------------------
+Copyright / Project: Google LLC / The Guava Authors
+Homepage:            https://github.com/google/guava
+License:             Apache License, Version 2.0 (see Apache-2.0.txt)
+Notice:              No separate NOTICE file in packaged archive.
+
+Included artifacts (1):
+  - com.google.guava:listenablefuture:1.0 (JAR)
+
+--------------------------------------------------------------------
+5. Kotlin Standard Library & BOM
+--------------------------------------------------------------------
+Copyright / Project: JetBrains s.r.o. / Kotlin Team
+Homepage:            https://kotlinlang.org/
+License:             Apache License, Version 2.0 (see Apache-2.0.txt)
+Notice:              No separate NOTICE file in packaged archives.
+
+Included artifacts (5):
+  - org.jetbrains.kotlin:kotlin-bom:1.8.22 (BOM (POM))
+  - org.jetbrains.kotlin:kotlin-stdlib:2.0.21 (JAR, direct)
+  - org.jetbrains.kotlin:kotlin-stdlib-common:2.0.21 (metadata)
+  - org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22 (JAR)
+  - org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22 (JAR)
+
+--------------------------------------------------------------------
+6. Kotlin Coroutines (kotlinx.coroutines)
+--------------------------------------------------------------------
+Copyright / Project: JetBrains s.r.o. / JetBrains Team
+Homepage:            https://github.com/Kotlin/kotlinx.coroutines
+License:             Apache License, Version 2.0 (see Apache-2.0.txt)
+Notice:              No separate NOTICE file in packaged archives.
+
+Included artifacts (4):
+  - org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.4 (JAR)
+  - org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.6.4 (BOM (POM))
+  - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.4 (metadata)
+  - org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.6.4 (JAR)
+
+--------------------------------------------------------------------
+7. JetBrains IntelliJ IDEA Annotations
+--------------------------------------------------------------------
+Copyright / Project: JetBrains s.r.o. / JetBrains Team
+Homepage:            https://github.com/JetBrains/intellij-community
+License:             Apache License, Version 2.0 (see Apache-2.0.txt)
+Notice:              No separate NOTICE file in packaged archive.
+
+Included artifacts (1):
+  - org.jetbrains:annotations:13.0 (JAR)
+
+--------------------------------------------------------------------
+Scope Notes
+--------------------------------------------------------------------
+- This notice covers only Android / JVM runtime dependencies resolved
+  on :app releaseRuntimeClasspath.
+- Build-time Gradle plugins and test-only dependencies (such as JUnit)
+  are not packaged into the release APK and are excluded.
+- Native Rust libraries, speech models, and other bundled third-party
+  materials are documented in their respective notice files.
+- For the full Apache License, Version 2.0 text, refer to Apache-2.0.txt.

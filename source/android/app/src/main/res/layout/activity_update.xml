@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/updatePage"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:clipToPadding="false">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageButton
+                android:id="@+id/updateBack"
+                style="@style/VoiceIcon"
+                android:rotation="180"
+                android:src="@drawable/ic_chevron"
+                android:contentDescription="@string/updates_back" />
+            <TextView
+                style="@style/VoiceTitle"
+                android:text="@string/updates_title"
+                android:textSize="22sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp"
+            android:background="@drawable/bg_surface"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="20dp">
+            <ImageView
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_signal" />
+            <TextView
+                style="@style/VoiceTitle"
+                android:text="@string/updates_product"
+                android:layout_marginTop="10dp" />
+            <TextView
+                android:id="@+id/updateVersion"
+                style="@style/VoiceHint"
+                android:layout_marginTop="6dp" />
+            <TextView
+                android:id="@+id/updateStatus"
+                style="@style/VoiceBody"
+                android:layout_width="match_parent"
+                android:layout_marginTop="22dp"
+                android:accessibilityLiveRegion="polite"
+                android:gravity="center"
+                android:textColor="@color/haas_mint" />
+            <TextView
+                android:id="@+id/updateCheck"
+                style="@style/VoiceButton"
+                android:layout_width="match_parent"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_accent"
+                android:text="@string/updates_check"
+                android:textColor="@color/haas_black"
+                android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_surface"
+            android:orientation="vertical"
+            android:padding="20dp">
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/updateNotices"
+                style="@style/Widget.Material3.CompoundButton.MaterialSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/haas_white"
+                android:textSize="18sp"
+                android:fontFamily="sans-serif-medium"
+                app:showText="false"
+                app:trackTint="@color/switch_track"
+                app:thumbTint="@color/switch_thumb"
+                android:minHeight="48dp"
+                android:text="@string/updates_notices" />
+            <TextView
+                android:id="@+id/updateDescription"
+                style="@style/VoiceHint"
+                android:layout_marginTop="5dp"
+                android:lineSpacingExtra="4dp"
+                android:textSize="14sp" />
+            <TextView
+                android:id="@+id/updateNotifications"
+                style="@style/VoiceButton"
+                android:layout_width="match_parent"
+                android:layout_marginTop="12dp"
+                android:visibility="gone"
+                android:text="@string/updates_notifications" />
+        </LinearLayout>
+        <TextView
+            style="@style/VoiceHint"
+            android:layout_marginTop="20dp"
+            android:paddingHorizontal="6dp"
+            android:lineSpacingExtra="4dp"
+            android:text="@string/updates_privacy" />
+        <TextView
+            android:id="@+id/updateRepository"
+            style="@style/VoiceButton"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="14dp"
+            android:background="@android:color/transparent"
+            android:text="@string/updates_site"
+            android:textColor="@color/haas_mint" />
+        <TextView
+            android:id="@+id/updateLicenses"
+            style="@style/VoiceButton"
+            android:layout_gravity="center_horizontal"
+            android:background="@android:color/transparent"
+            android:text="@string/updates_licenses"
+            android:textColor="@color/haas_mint" />
+    </LinearLayout>
+</ScrollView>

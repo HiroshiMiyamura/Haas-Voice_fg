@@ -1,0 +1,18 @@
+<resources>
+    <string name="settings">音声入力の設定</string>
+    <string name="toggle">フロートマイク</string>
+    <string name="demo">音声メモ</string>
+    <string name="test_input_hint">ここをタップして音声入力を試せます</string>
+    <string name="clear">メモを消す</string>
+    <string name="copy">メモをコピー</string>
+    <string name="talk">話す</string>
+    <string name="download">ダウンロード</string>
+    <string name="from_file">ファイルを選ぶ</string>
+    <string name="under_mic">タップで開始・再タップで確定</string>
+    <string name="local">端末内で認識</string>
+    <string name="hero_desc">長押しなら、離すだけで入力</string>
+    <string name="prefs">入力設定</string>
+    <string name="home_a11ySettingsBtn">直接入力</string>
+    <string name="home_imePickerBtn">音声キーボード</string>
+    <string name="home_wordsBtn">単語登録</string>
+</resources>

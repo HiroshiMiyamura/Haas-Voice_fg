@@ -1,38 +1,34 @@
 "use strict";
 
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const SHA256 = /^[0-9a-f]{64}$/;
-const APK_LIMIT = 64 * 1024 * 1024;
+const link = document.getElementById("apk");
+const apkUrl = link.href;
+const message = document.getElementById("release-message");
+const get = (field) => document.querySelector(`[data-release="${field}"]`).textContent.trim();
 
-function describeRelease(raw) {
-  const text = {};
-  if (!raw || typeof raw !== "object") return text;
-  if (typeof raw.versionName === "string" && SEMVER.test(raw.versionName)) {
-    text.version = `v${raw.versionName}`;
+function checkRelease(manifest) {
+  if (manifest && (manifest.status === undefined || manifest.status === "available")
+      && manifest.versionCode === Number(link.dataset.versionCode)
+      && "v" + manifest.versionName === get("version")
+      && manifest.sha256 === get("sha256")
+      && manifest.size === Number(get("bytes").replace(/[^0-9]/g, ""))
+      && new URL(apkUrl).pathname.endsWith(`/download/${get("version")}/Haas-Voice-Android.apk`)) {
+    link.href = apkUrl;
+    link.removeAttribute("aria-disabled");
+    return;
   }
-  if (Number.isSafeInteger(raw.size) && raw.size > 0 && raw.size <= APK_LIMIT) {
-    const megabytes = raw.size / 1e6;
-    text.size = `約${Math.max(1, Math.round(megabytes))} MB`;
-    text.bytes = `${megabytes.toFixed(1)} MB（${raw.size.toLocaleString("ja-JP")} バイト）`;
-  }
-  if (typeof raw.sha256 === "string" && SHA256.test(raw.sha256)) {
-    text.sha256 = raw.sha256;
-  }
-  return text;
+  link.hidden = true;
+  message.textContent = manifest?.status === "suspended"
+    ? "APK の配布を停止しています。インストールしないでください。"
+    : "配布情報を確認できません。時間をおいてページを読み直してください。";
+  message.hidden = false;
 }
 
-function showRelease(text) {
-  for (const node of document.querySelectorAll("[data-release]")) {
-    const value = text[node.dataset.release];
-    if (value) node.textContent = value;
-    const row = node.closest("[data-release-row]");
-    if (row) row.hidden = !value;
-  }
-  const list = document.querySelector("[data-release-list]");
-  if (list) list.hidden = !list.querySelector("[data-release-row]:not([hidden])");
-}
-
-fetch("release.json", { cache: "no-cache" })
-  .then((response) => (response.ok ? response.json() : null))
-  .then((raw) => showRelease(describeRelease(raw)))
-  .catch(() => {});
+link.removeAttribute("href");
+link.setAttribute("aria-disabled", "true");
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 10000);
+fetch("release.json", { cache: "no-store", signal: controller.signal })
+  .then((response) => response.ok ? response.json() : null)
+  .then(checkRelease)
+  .catch(() => checkRelease(null))
+  .finally(() => clearTimeout(timeout));

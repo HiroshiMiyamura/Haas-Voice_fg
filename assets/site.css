@@ -210,7 +210,7 @@ a:hover {
 
 .lede {
   max-width: 30em;
-  margin-bottom: 32px;
+  margin-bottom: 22px;
   color: var(--soft);
   font-size: clamp(1rem, .95rem + .3vw, 1.125rem);
 }
@@ -239,6 +239,11 @@ a:hover {
   box-shadow: 0 14px 34px -16px rgba(114, 240, 202, .7), inset 0 1px 0 rgba(255, 255, 255, .35);
   color: var(--on-mint);
   text-decoration: none;
+}
+
+.download[aria-disabled="true"] {
+  opacity: .7;
+  pointer-events: none;
 }
 
 .download:hover {
@@ -290,28 +295,51 @@ a:hover {
   line-height: 1.35;
 }
 
-.pause-note {
+.protect-note {
   max-width: 31rem;
-  padding: 18px 20px;
+  margin-bottom: 18px;
+  padding: 15px 18px;
   border: 1px solid #70533a;
-  border-radius: 18px;
+  border-radius: 16px;
   background: #271f19;
+  line-height: 1.65;
+  scroll-margin-top: 20px;
 }
 
-.pause-note strong {
+.protect-note strong,
+#release-message {
   color: #ffcf9f;
-  font-size: 1.1rem;
+  font-weight: 700;
 }
 
-.pause-note p {
-  margin: 8px 0;
+.protect-note p {
+  margin-top: 5px;
   color: var(--text);
-  font-size: .94rem;
+  font-size: .9rem;
 }
 
-.pause-note a {
-  display: inline-block;
-  padding-block: 6px;
+.protect-note a {
+  white-space: nowrap;
+}
+
+.hero-copy,
+.release-panel,
+.demo,
+.source-layout > * {
+  min-width: 0;
+}
+
+.hero-grid,
+.source-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fact dd + dd,
+.source-text + .source-text {
+  margin-top: 12px;
+}
+
+.fact dd + dd {
   font-size: .9rem;
 }
 
@@ -339,8 +367,12 @@ a:hover {
   display: none;
 }
 
+.indie a {
+  display: inline-block;
+}
+
 .indie {
-  margin-top: 20px;
+  margin-top: 10px;
   color: var(--faint);
   font-size: .75rem;
   line-height: 1.6;
@@ -351,7 +383,7 @@ a:hover {
   display: grid;
   justify-items: center;
   gap: 18px;
-  padding-top: 150px;
+  padding-top: 88px;
 }
 
 .demo::before {
@@ -654,12 +686,6 @@ a:hover {
   word-break: break-all;
 }
 
-.download-compact {
-  grid-template-areas: "icon label";
-  max-width: none;
-  min-height: 60px;
-}
-
 .footer {
   padding-block: 40px calc(40px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--line-soft);
@@ -690,6 +716,27 @@ a:hover {
 
 .fine {
   font-size: .75rem;
+}
+
+@media (max-width: 374px) {
+  .hero {
+    padding-top: 6px;
+  }
+
+  .headline {
+    font-size: clamp(1.625rem, 9vw, 2rem);
+    margin-bottom: 14px;
+  }
+
+  .lede {
+    margin-bottom: 16px;
+    line-height: 1.7;
+  }
+
+  .protect-note {
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
 }
 
 @media (min-width: 760px) {
@@ -780,7 +827,7 @@ a:hover {
     align-items: center;
     gap: 16px;
     max-width: 400px;
-    margin-top: 28px;
+    margin-top: 18px;
   }
 
   .handoff img {

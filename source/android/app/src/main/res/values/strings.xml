@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="direct_input_supported">false</bool>
+    <string name="app_name">Haas Voice</string>
+    <string name="cancel_dictation">音声入力をキャンセル</string>
+    <string name="float_mic">Haas 音声入力</string>
+    <string name="ime_label">Haas-ja 音声入力</string>
+    <string name="ime_subtype_ja">日本語 (音声)</string>
+    <string name="accessibility_service_label">Haas-ja 直接入力</string>
+    <string name="accessibility_service_desc">いつものキーボードを使いながら、音声をカーソル位置に入力します。録音操作の後、選択範囲と前後の文字を端末内で確認します。画面全体は取得しません。パスワード欄や学習を許可しない欄では使えません。</string>
+</resources>

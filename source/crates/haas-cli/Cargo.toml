@@ -1,0 +1,9 @@
+[package]
+name = "haas-cli"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+haas-core = { path = "../haas-core" }
+rayon = "1.10"

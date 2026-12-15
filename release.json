@@ -1,5 +1,6 @@
 {
-  "status": "suspended",
-  "affectedVersion": "0.3.0",
-  "date": "2026-12-16"
+  "versionName": "0.3.1",
+  "versionCode": 31,
+  "size": 6164967,
+  "sha256": "0c4ede1dc23f3482ce690ad51b420214a07bd81a139edb9750166ee3b4e643f3"
 }

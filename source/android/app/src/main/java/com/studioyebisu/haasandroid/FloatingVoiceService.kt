@@ -1,0 +1,434 @@
+package com.studioyebisu.haasandroid
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
+import com.studioyebisu.haasandroid.HaasAccessibilityService.Destination
+import com.studioyebisu.haasandroid.HaasAccessibilityService.Result as WriteResult
+import java.io.FileDescriptor
+import java.io.PrintWriter
+
+class FloatingVoiceService : Service() {
+    companion object {
+        const val ACTION_STOP = "com.studioyebisu.haasandroid.FLOATING_STOP"
+        private const val CHANNEL = "haas_floating_voice"
+        private const val NOTIFICATION = 4001
+
+        internal var isRunning = false
+            private set
+        internal var onRunningChanged: (() -> Unit)? = null
+    }
+
+    private sealed interface State {
+        data object Idle : State
+        data class Recording(val destination: Destination) : State
+        data class Processing(val destination: Destination) : State
+        class Writing : State
+        data class Success(val undo: HaasAccessibilityService.Undo) : State
+        data class Copy(val text: String) : State
+        data class Feedback(val text: String) : State
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var window: FloatingWindow
+    private lateinit var pill: VoicePill
+    private lateinit var session: DictationSession
+    private lateinit var press: MicPress
+    private val hold = Runnable {
+        if (press.hold() == MicPress.Action.START_HOLD) {
+            pill.primary.alpha = 1f
+            if (!canStartPress() || !begin()) press.up(0, true)
+        }
+    }
+    private var state: State = State.Idle
+    private var active = false
+    private var pressedAt = 0L
+    private var firstFrameMs = -1L
+    private var stoppedAt = 0L
+    private var lastLatency: String? = null
+    private val reset = object : Runnable {
+        override fun run() {
+            if (press.tracking && (state is State.Success || state is State.Feedback)) {
+                main.postDelayed(this, MicPress.HOLD_MS)
+            } else change(State.Idle)
+        }
+    }
+    private val refresh: () -> Unit = { syncVisibility() }
+    private val preferencesChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == VoiceText.INPUT_ONLY) syncVisibility()
+    }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                clearPress()
+                cancel()
+                window.root.isVisible = false
+            } else syncVisibility()
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun dump(fd: FileDescriptor, writer: PrintWriter, args: Array<out String>?) {
+        super.dump(fd, writer, args)
+        if (::window.isInitialized) writer.println("HaasVoice adjusted_presses=${window.root.adjustedPresses}")
+        lastLatency?.let { writer.println("HaasVoiceLatency $it") }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP || !Settings.canDrawOverlays(this) ||
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (active) return START_NOT_STICKY
+        try {
+            startNotification()
+            window = FloatingWindow(this)
+            pill = VoicePill(window.root)
+            session = DictationSession(
+                applicationContext,
+                onReady = {
+                    firstFrameMs = SystemClock.elapsedRealtime() - pressedAt
+                    pill.haptic()
+                },
+                onLevel = pill::level,
+                onProcessing = {
+                    stoppedAt = SystemClock.elapsedRealtime()
+                    val recording = state as? State.Recording
+                    if (recording != null) change(State.Processing(recording.destination))
+                },
+                onResult = ::deliver,
+                onError = {
+                    if (isDictationUnlocked()) notice(it.removeSuffix("。")) else syncVisibility()
+                },
+            )
+            bindGesture()
+            window.attach()
+            ContextCompat.registerReceiver(
+                this, screenReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+                    addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_USER_PRESENT)
+                },
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            active = true
+            HaasAccessibilityService.listeners.add(refresh)
+            HaasInputMethodService.onVisibilityChanged = refresh
+            voicePrefs.registerOnSharedPreferenceChangeListener(preferencesChanged)
+            isRunning = true
+            onRunningChanged?.invoke()
+            syncVisibility()
+            if (!HaasEngine.isLoaded) HaasEngine.submit { HaasEngine.ensureLoaded(applicationContext) }
+        } catch (_: SecurityException) {
+            return failedStart()
+        } catch (_: WindowManager.BadTokenException) {
+            return failedStart()
+        } catch (_: IllegalStateException) {
+            return failedStart()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun failedStart(): Int {
+        stopSelf()
+        return START_NOT_STICKY
+    }
+
+    private fun syncVisibility() {
+        if (!active) return
+        val unlocked = isDictationUnlocked()
+        val environment = if (unlocked) HaasAccessibilityService.instance else null
+        if (!unlocked || environment?.restricted == true || HaasInputMethodService.visible) {
+            clearPress()
+            if (state != State.Idle) {
+                session.cancel()
+                main.removeCallbacks(reset)
+                state = State.Idle
+                window.root.keepScreenOn = false
+                pill.idle()
+            }
+            window.root.isVisible = false
+            return
+        }
+        val undo = (state as? State.Success)?.undo
+        if (undo != null && !undo.owner.owns(undo.stamp)) {
+            clearPress()
+            change(State.Idle)
+            return
+        }
+        val destination = when (val now = state) {
+            is State.Recording -> now.destination
+            is State.Processing -> now.destination
+            else -> null
+        }
+        (destination as? Destination.Editable)?.target?.let {
+            if (!it.owner.owns(it.stamp)) it.anchor = null
+        }
+        val needsEditor = voicePrefs.getBoolean(VoiceText.INPUT_ONLY, true) && environment != null
+        val visible = !needsEditor || environment?.editing == true || state != State.Idle
+        if (!visible) clearPress()
+        window.sync(environment?.editing == true)
+        if (!window.root.isVisible && visible) {
+            window.root.isVisible = true
+            window.root.animate().cancel()
+            window.root.scaleX = .94f
+            window.root.scaleY = .94f
+            window.root.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
+        } else {
+            window.root.isVisible = visible
+        }
+    }
+
+    private fun change(to: State, duration: Long = 0L) {
+        if (!active) return
+        main.removeCallbacks(reset)
+        state = to
+        window.root.keepScreenOn = to is State.Recording || to is State.Processing || to is State.Writing
+        when (to) {
+            State.Idle -> pill.idle()
+            is State.Recording -> pill.record()
+            is State.Processing -> pill.busy(true)
+            is State.Writing -> pill.busy(false)
+            is State.Success -> pill.inserted()
+            is State.Copy -> pill.offerCopy()
+            is State.Feedback -> pill.feedback(to.text)
+        }
+        if (duration > 0) main.postDelayed(reset, duration)
+        if (to == State.Idle) syncVisibility()
+    }
+
+    private fun notice(text: String) = change(State.Feedback(text), 1600)
+
+    private fun begin(): Boolean {
+        pressedAt = SystemClock.elapsedRealtime()
+        firstFrameMs = -1L
+        lastLatency = null
+        if (!active || !isDictationUnlocked()) return false
+        if (!HaasEngine.isLoaded && HaasEngine.findModelFile(this) == null) {
+            notice("アプリでモデルを準備")
+            return false
+        }
+        val destination = HaasAccessibilityService.instance?.destination() ?: Destination.Missing
+        if (destination is Destination.Blocked) {
+            syncVisibility()
+            return false
+        }
+        if (!session.start()) return false
+        change(State.Recording(destination))
+        if (destination is Destination.Editable) {
+            destination.target.owner.capture(destination.target) {
+                active && when (val now = state) {
+                    is State.Recording -> now.destination === destination
+                    is State.Processing -> now.destination === destination
+                    else -> false
+                }
+            }
+        }
+        return true
+    }
+
+    private fun cancel() {
+        session.cancel()
+        change(State.Idle)
+    }
+
+    private fun deliver(raw: String) {
+        val recognitionMs = SystemClock.elapsedRealtime() - stoppedAt
+        val destination = (state as? State.Processing)?.destination ?: return
+        val text = VoiceText.format(this, raw)
+        if (text.isBlank()) return notice("聞き取れませんでした")
+        val target = (destination as? Destination.Editable)?.target
+        if (target == null) {
+            change(State.Copy(text), 10_000)
+            return
+        }
+        val pending = State.Writing()
+        change(pending)
+        target.owner.insert(target, text, { active && state === pending }) { result ->
+            if (state !== pending || !active) return@insert
+            when (result) {
+                WriteResult.NotWritten -> change(State.Copy(text), 10_000)
+                WriteResult.Unconfirmed -> notice("入力欄を確認してください")
+                is WriteResult.Inserted -> {
+                    val totalMs = SystemClock.elapsedRealtime() - stoppedAt
+                    lastLatency = "ready_ms=$firstFrameMs recognition_ms=$recognitionMs confirmed_ms=$totalMs"
+                    pill.haptic()
+                    if (result.undo != null) change(State.Success(result.undo), 3200) else notice("入力しました")
+                }
+            }
+        }
+    }
+
+    private fun undo(success: State.Success) {
+        val pending = State.Writing()
+        change(pending)
+        success.undo.owner.undo(success.undo, { active && state === pending }) { ok ->
+            if (state === pending && active) notice(if (ok) "元に戻しました" else "入力欄が変わりました")
+        }
+    }
+
+    private fun primaryAction() {
+        if (!isDictationUnlocked()) return syncVisibility()
+        when (val now = state) {
+            is State.Recording -> session.finish()
+            is State.Processing, is State.Writing -> Unit
+            is State.Copy -> notice(if (VoiceText.copy(this, now.text)) "コピーしました" else "コピーできません")
+            else -> begin()
+        }
+    }
+
+    private fun canStartPress() = active && window.root.isShown &&
+        (state == State.Idle || state is State.Feedback || state is State.Success)
+
+    private fun clearPress() {
+        if (!press.tracking) return
+        pill.primary.removeCallbacks(hold)
+        pill.primary.alpha = 1f
+        if (press.up(0, true) == MicPress.Action.DOCK) window.dock()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindGesture() {
+        val density = resources.displayMetrics.density
+        press = MicPress(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), density * 58)
+        var downX = 0f
+        var downY = 0f
+        pill.primary.setOnClickListener { primaryAction() }
+        pill.secondary.setOnClickListener {
+            val now = state
+            if (now is State.Success) undo(now) else cancel()
+        }
+        pill.label.setOnClickListener {
+            when (state) {
+                is State.Copy -> primaryAction()
+                is State.Feedback, is State.Success -> change(State.Idle)
+                else -> Unit
+            }
+        }
+        pill.primary.setOnTouchListener { button, event ->
+            val elapsed = event.eventTime - event.downTime
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (!canStartPress()) return@setOnTouchListener false
+                    downX = event.rawX
+                    downY = event.rawY
+                    press.down()
+                    button.alpha = .74f
+                    button.requestUnbufferedDispatch(event)
+                    button.removeCallbacks(hold)
+                    val remaining = event.downTime + MicPress.HOLD_MS - SystemClock.uptimeMillis()
+                    button.postOnAnimationDelayed(hold, remaining.coerceAtLeast(0L))
+                    return@setOnTouchListener true
+                }
+                MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+                    if (!press.tracking) return@setOnTouchListener false
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    when (press.move(dx, dy)) {
+                        MicPress.Action.DRAG -> {
+                            button.removeCallbacks(hold)
+                            pill.primary.alpha = 1f
+                            window.drag(dx.toInt(), dy.toInt())
+                            if (state is State.Feedback || state is State.Success) change(State.Idle)
+                        }
+                        MicPress.Action.CANCEL_HINT -> {
+                            pill.haptic()
+                            pill.slideHint(true)
+                        }
+                        MicPress.Action.RECORD_HINT -> pill.slideHint(false)
+                        else -> Unit
+                    }
+                }
+                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> Unit
+                else -> return@setOnTouchListener press.tracking
+            }
+            if (!press.tracking || event.actionMasked == MotionEvent.ACTION_MOVE) return@setOnTouchListener press.tracking
+            button.removeCallbacks(hold)
+            pill.primary.alpha = 1f
+            when (press.up(elapsed, event.actionMasked != MotionEvent.ACTION_UP)) {
+                MicPress.Action.DOCK -> window.dock()
+                MicPress.Action.HANDS_FREE -> if (canStartPress()) begin()
+                MicPress.Action.CANCEL -> if (state is State.Recording) cancel()
+                MicPress.Action.COMMIT -> if (state is State.Recording) session.finish()
+                else -> Unit
+            }
+            true
+        }
+    }
+
+    private fun startNotification() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "フロートマイク", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, FloatingVoiceService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle("Haas Voice")
+            .setContentText("タップで音声入力 · 長押しなら離して確定")
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(open)
+            .addAction(0, "マイクを非表示", stop)
+            .build()
+        if (Build.VERSION.SDK_INT >= 30) {
+            startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else startForeground(NOTIFICATION, notification)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (active) {
+            if (press.tracking && state is State.Recording) cancel()
+            clearPress()
+            syncVisibility()
+        }
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        if (::pill.isInitialized) pill.primary.removeCallbacks(hold)
+        if (active) {
+            active = false
+            voicePrefs.unregisterOnSharedPreferenceChangeListener(preferencesChanged)
+            HaasAccessibilityService.listeners.remove(refresh)
+            HaasInputMethodService.onVisibilityChanged = null
+            unregisterReceiver(screenReceiver)
+            session.cancel()
+            state = State.Idle
+        }
+        if (::window.isInitialized) window.remove()
+        isRunning = false
+        onRunningChanged?.invoke()
+        super.onDestroy()
+    }
+}

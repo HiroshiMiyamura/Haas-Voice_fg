@@ -1,0 +1,58 @@
+<resources>
+    <color name="haas_black">#101115</color>
+    <color name="haas_mint">#72F0CA</color>
+    <color name="haas_white">#F6F7FB</color>
+    <color name="haas_muted">#B3B6C1</color>
+
+    <style name="Theme.Haas" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/haas_mint</item>
+        <item name="colorOnPrimary">@color/haas_black</item>
+        <item name="colorAccent">@color/haas_mint</item>
+        <item name="colorSecondary">@color/haas_mint</item>
+        <item name="colorSurface">#202228</item>
+        <item name="android:colorBackground">@color/haas_black</item>
+        <item name="android:windowBackground">@color/haas_black</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/haas_black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="VoiceBody">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/haas_white</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <style name="VoiceTitle" parent="VoiceBody">
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="VoiceHint" parent="VoiceBody">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/haas_muted</item>
+    </style>
+    <style name="VoiceIcon">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">13dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="VoiceButton" parent="VoiceBody">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_inner</item>
+        <item name="android:foreground">?attr/selectableItemBackground</item>
+        <item name="android:paddingHorizontal">14dp</item>
+        <item name="android:paddingVertical">8dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:focusable">true</item>
+    </style>
+</resources>

@@ -1,0 +1,13 @@
+<resources>
+    <string name="updates_back">戻る</string>
+    <string name="updates_title">アプリ更新</string>
+    <string name="updates_product">Haas Voice for Android</string>
+    <string name="updates_check">今すぐ確認</string>
+    <string name="updates_notices">更新のお知らせ</string>
+    <string name="updates_banner">%1$s が出ました　更新を確認</string>
+    <string name="updates_licenses">ライセンスと提供元</string>
+    <string name="updates_notifications">通知の設定を開く</string>
+    <string name="updates_privacy">GitHub Pages から更新情報だけを取得します。音声や入力内容は送信しません。更新する場合は配布ページを開き、ご自身でダウンロードしてください。</string>
+    <string name="updates_site">配布状況をブラウザで見る ↗</string>
+    <string name="updates_version">バージョン %1$s</string>
+</resources>
