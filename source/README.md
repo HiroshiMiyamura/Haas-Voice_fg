@@ -1,6 +1,10 @@
-# Haas Voice for Android v0.3.3
+# Haas Voice for Android v0.3.4
 
-このディレクトリには Android アプリ、Rust 推論エンジン、JNI、PC 用 CLI、単体テスト、ビルドと検証に使うスクリプトを収録しています。バージョンコードは 33、パッケージ名は `com.studioyebisu.haasandroid` です。署名鍵、モデルの重み、QA 音源・検証用録音、検証用アプリ、開発履歴は含みません。
+リリース表示名は `RC2`、Git タグは `v0.3.4` です。
+
+ホーム上部の「更新」からアプリ更新を開けます。「入力設定」の「辞書ダウンロード」から専門辞書を管理できます。通知からフロートを一時停止すると録音も取り消します。停止中の通知をタップすると録音せずに待機に戻ります。通知からの操作にはアプリの通知許可が必要です。
+
+このディレクトリには Android アプリ、Rust 推論エンジン、JNI、PC 用 CLI、単体テスト、ビルドと検証に使うスクリプトを収録しています。バージョンコードは 34、パッケージ名は `com.studioyebisu.haasandroid` です。署名鍵、モデルの重み、QA 音源・検証用録音、検証用アプリ、開発履歴は含みません。
 
 ## ライセンス
 
@@ -35,14 +39,14 @@
 
 追加辞書は「単語登録」→「専門辞書」で利用者が取得を選んだ場合にだけ raw.githubusercontent.com から読み込みます。取得先は [google-ime-dict](https://github.com/jiiiko000/google-ime-dict) の固定版です。照合と置換は端末内で行います。
 
-開発・AI の標準辞書は APK に同梱しています。任意の追加辞書は利用者が選択したときだけ GitHub の [google-ime-dict](https://github.com/jiiiko000/google-ime-dict/tree/ca17b71ee0973cd2915e1c573d12e913bad7ee9c) から取得し、SHA-256 を照合します。個人辞書は送信しません。モデルの取得先は Hugging Face、更新情報の取得先は GitHub Pages の [release.json](https://yebisu0529-ship-it.github.io/Haas-Voice/release.json) です。更新確認は設定でオフにできます。v0.3.3 に APK の自己インストール機能はありません。録音、認識した文章、入力欄の内容をこれらの通信に含める実装はありません。コピー後のクリップボードや入力先のアプリによるデータの扱いは、それぞれの設定を確認してください。
+開発・AI の標準辞書は APK に同梱しています。任意の追加辞書は利用者が選択したときだけ GitHub の [google-ime-dict](https://github.com/jiiiko000/google-ime-dict/tree/ca17b71ee0973cd2915e1c573d12e913bad7ee9c) から取得し、SHA-256 を照合します。個人辞書は送信しません。モデルの取得先は Hugging Face、更新情報の取得先は GitHub Pages の [release.json](https://yebisu0529-ship-it.github.io/Haas-Voice/release.json) です。更新確認は設定でオフにできます。v0.3.4 に APK の自己インストール機能はありません。録音、認識した文章、入力欄の内容をこれらの通信に含める実装はありません。コピー後のクリップボードや入力先のアプリによるデータの扱いは、それぞれの設定を確認してください。
 
 ## ソースの取得とビルド環境
 
-対応する [v0.3.3 のソース](https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.3/source) を使います。Git から取得する場合の例です。
+対応する [v0.3.4 のソース](https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.4/source) を使います。Git から取得する場合の例です。
 
 ```sh
-git clone --branch v0.3.3 --depth 1 https://github.com/yebisu0529-ship-it/Haas-Voice.git
+git clone --branch v0.3.4 --depth 1 https://github.com/yebisu0529-ship-it/Haas-Voice.git
 cd Haas-Voice/source
 ```
 
@@ -85,7 +89,7 @@ cargo build --locked --release -p haas-cli
 
 ## 配布 APK と比較する
 
-以下はインストールせずに行えます。[リリース](https://github.com/yebisu0529-ship-it/Haas-Voice/releases/tag/v0.3.3) から取得した `Haas-Voice-Android.apk` をこのディレクトリに置き、Android SDK の Build Tools を `PATH` に追加します。
+以下はインストールせずに行えます。[リリース](https://github.com/yebisu0529-ship-it/Haas-Voice/releases/tag/v0.3.4) から取得した `Haas-Voice-Android.apk` をこのディレクトリに置き、Android SDK の Build Tools を `PATH` に追加します。
 
 ```sh
 python -c "import hashlib, pathlib; print(hashlib.sha256(pathlib.Path('Haas-Voice-Android.apk').read_bytes()).hexdigest())"
@@ -97,4 +101,4 @@ python tools/compare_apk.py android/app/build/outputs/apk/release/app-release-un
 2. 署名の検証が成功し、署名者が 1 件であること、署名証明書の SHA-256 が `2a5a60065374cb5704a41d54b0578f0d452e0b0d494f7297f5931c1877c9d086` と一致することを確認します。
 3. [比較スクリプト](tools/compare_apk.py) は、署名に使う所定の 3 エントリを除き、ZIP 内の全ファイル名と展開後の SHA-256 を照合します。差があれば終了コード 1、入力エラーなら 2 です。署名ブロック、ZIP の圧縮方法やタイムスタンプは比較対象外です。署名の検証は手順 2 で行います。
 
-ツールチェーンや環境が異なるとビルド結果に差が出る場合があります。ファイルの一致から確認できるのはビルド内容の対応であり、アプリの安全性や Google の承認を保証するものではありません。v0.3.3 の Google Play プロテクト判定は未確認です。保護機能を有効にしたまま、警告やブロックが出た場合はインストールを中止してください。
+ツールチェーンや環境が異なるとビルド結果に差が出る場合があります。ファイルの一致から確認できるのはビルド内容の対応であり、アプリの安全性や Google の承認を保証するものではありません。v0.3.4 の Google Play プロテクト判定は未確認です。保護機能を有効にしたまま、警告やブロックが出た場合はインストールを中止してください。

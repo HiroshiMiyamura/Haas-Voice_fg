@@ -32,8 +32,21 @@
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:text="@string/app_name"
+                android:maxLines="1"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="14sp"
+                app:autoSizeMaxTextSize="24sp"
+                app:autoSizeStepGranularity="1sp"
                 android:textSize="24sp"
                 android:letterSpacing="-0.025" />
+            <TextView
+                android:id="@+id/openUpdates"
+                android:layout_width="wrap_content" android:layout_height="48dp"
+                android:paddingHorizontal="8dp" android:gravity="center"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:focusable="true" android:drawableStart="@drawable/ic_update"
+                android:drawablePadding="4dp" android:textColor="@color/haas_mint"
+                android:text="@string/update_short" android:contentDescription="@string/updates_title" />
             <ImageButton
                 android:id="@+id/options"
                 style="@style/VoiceIcon"
@@ -263,6 +276,21 @@
                 <TextView style="@style/VoiceBody" android:layout_width="0dp" android:layout_weight="1"
                     android:layout_marginStart="14dp" android:text="@string/home_wordsBtn" />
                 <TextView android:id="@+id/wordsStatus" style="@style/VoiceHint" android:layout_marginHorizontal="8dp" />
+                <ImageView android:layout_width="16dp" android:layout_height="16dp"
+                    android:importantForAccessibility="no" android:alpha="0.5" android:src="@drawable/ic_chevron" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp"
+                android:layout_marginStart="54dp" android:layout_marginEnd="16dp" android:background="#303238" />
+            <LinearLayout android:id="@+id/dictionaryDownloads"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+                android:background="?attr/selectableItemBackground" android:paddingHorizontal="16dp"
+                android:paddingVertical="9dp" android:orientation="horizontal" android:focusable="true"
+                android:gravity="center_vertical">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                    android:importantForAccessibility="no" android:src="@drawable/ic_download" />
+                <TextView style="@style/VoiceBody" android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_marginStart="14dp" android:text="@string/pack_download" />
+                <TextView android:id="@+id/packCount" style="@style/VoiceHint" android:layout_marginHorizontal="8dp" />
                 <ImageView android:layout_width="16dp" android:layout_height="16dp"
                     android:importantForAccessibility="no" android:alpha="0.5" android:src="@drawable/ic_chevron" />
             </LinearLayout>

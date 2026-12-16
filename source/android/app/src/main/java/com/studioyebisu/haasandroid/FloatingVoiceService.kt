@@ -37,8 +37,10 @@ import java.io.PrintWriter
 class FloatingVoiceService : Service() {
     companion object {
         const val ACTION_STOP = "com.studioyebisu.haasandroid.FLOATING_STOP"
+        private const val ACTION_PAUSE = "com.studioyebisu.haasandroid.FLOATING_PAUSE"
         private const val CHANNEL = "haas_floating_voice"
         private const val NOTIFICATION = 4001
+        private const val PAUSED_NOTIFICATION = 4002
 
         internal var isRunning = false
             private set
@@ -68,6 +70,7 @@ class FloatingVoiceService : Service() {
     }
     private var state: State = State.Idle
     private var active = false
+    private var pauseRequested = false
     private var pressedAt = 0L
     private var quickWord: Dialog? = null
     private var firstFrameMs = -1L
@@ -112,6 +115,12 @@ class FloatingVoiceService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PAUSE) {
+            pauseRequested = active
+            if (active) session.cancel()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP || !Settings.canDrawOverlays(this) ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -157,6 +166,7 @@ class FloatingVoiceService : Service() {
             HaasInputMethodService.onVisibilityChanged = refresh
             voicePrefs.registerOnSharedPreferenceChangeListener(preferencesChanged)
             isRunning = true
+            getSystemService(NotificationManager::class.java).cancel(PAUSED_NOTIFICATION)
             onRunningChanged?.invoke()
             syncVisibility()
             if (!HaasEngine.isLoaded) HaasEngine.submit { HaasEngine.ensureLoaded(applicationContext) }
@@ -434,11 +444,35 @@ class FloatingVoiceService : Service() {
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private fun showResumeNotification() {
+        val manager = getSystemService(NotificationManager::class.java)
+        if (!manager.areNotificationsEnabled()) return
+        val resume = PendingIntent.getForegroundService(
+            this, 3, Intent(this, FloatingVoiceService::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        manager.notify(PAUSED_NOTIFICATION, NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle("Haas Voice · フロートを一時停止中")
+            .setContentText("タップで再開できます。録音は始まりません。")
+            .setSilent(true)
+            .setContentIntent(resume)
+            .addAction(0, "再開", resume)
+            .addAction(0, "アプリを開く", open)
+            .build())
+    }
+
     private fun startNotification() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "フロートマイク", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val pause = PendingIntent.getService(
+            this, 2, Intent(this, FloatingVoiceService::class.java).setAction(ACTION_PAUSE), PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
             this, 1, Intent(this, FloatingVoiceService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
@@ -446,11 +480,13 @@ class FloatingVoiceService : Service() {
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle("Haas Voice")
-            .setContentText("タップで音声入力 · 長押しなら離して確定")
+            .setContentText("フロートマイク有効 · 一時停止すると録音も取り消します")
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(open)
-            .addAction(0, "マイクを非表示", stop)
+            .addAction(0, "一時停止", pause)
+            .addAction(0, "終了", stop)
             .build()
         if (Build.VERSION.SDK_INT >= 30) {
             startForeground(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
@@ -482,6 +518,10 @@ class FloatingVoiceService : Service() {
         }
         if (::window.isInitialized) window.remove()
         isRunning = false
+        if (pauseRequested) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            showResumeNotification()
+        }
         onRunningChanged?.invoke()
         super.onDestroy()
     }

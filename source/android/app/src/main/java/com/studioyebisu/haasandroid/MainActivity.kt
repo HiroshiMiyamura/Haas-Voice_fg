@@ -44,7 +44,7 @@ class MainActivity : AppCompatActivity() {
     private val modelChanged: () -> Unit = { refresh() }
     private val updateListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == AppUpdates.CHECKED) showUpdate()
-        if (key == VoiceText.WORDS) showWordCount()
+        if (key == VoiceText.WORDS || key?.startsWith("pack.") == true) showWordCount()
     }
     private var requested: MicAction? = null
     private var hasDirect = false
@@ -84,9 +84,12 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
         AppUpdates.initialize(applicationContext)
-        findViewById<View>(R.id.updateBanner).setOnClickListener {
+        val openUpdates = View.OnClickListener {
             startActivity(Intent(this, UpdateActivity::class.java))
         }
+        findViewById<View>(R.id.updateBanner).setOnClickListener(openUpdates)
+        findViewById<View>(R.id.openUpdates).setOnClickListener(openUpdates)
+        findViewById<View>(R.id.dictionaryDownloads).setOnClickListener { WordPackDialog(this).show() }
         findViewById<View>(R.id.settingsCard).clipToOutline = true
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.page)) { view, insets ->
             val area = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
@@ -322,7 +325,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun showWordCount() {
         val count = VoiceText.words(this).size
-        findViewById<TextView>(R.id.wordsStatus).text = if (count == 0) "専門辞書" else "個人 $count 件"
+        findViewById<TextView>(R.id.wordsStatus).text = if (count == 0) "追加する" else "個人 $count 件"
+        val packs = WordPack.entries.filterNot { it.bundled }
+        val installed = packs.count { voicePrefs.contains(it.key) }
+        findViewById<TextView>(R.id.packCount).text = getString(R.string.pack_count, installed, packs.size)
     }
 
     @SuppressLint("ClickableViewAccessibility")

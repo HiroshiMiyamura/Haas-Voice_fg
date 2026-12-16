@@ -1,4 +1,7 @@
 <resources>
+    <string name="update_short">更新</string>
+    <string name="pack_download">辞書ダウンロード</string>
+    <string name="pack_count">%1$d/%2$d 取得済み</string>
     <string name="settings">音声入力の設定</string>
     <string name="toggle">フロートマイク</string>
     <string name="demo">音声メモ</string>
