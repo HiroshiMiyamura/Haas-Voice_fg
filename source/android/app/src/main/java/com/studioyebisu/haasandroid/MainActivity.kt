@@ -48,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     }
     private var requested: MicAction? = null
     private var hasDirect = false
+    private var syncingDirect = false
     private var lastSecond = -1
     private var disabledMic = false
     private val connectionChanged: () -> Unit = {
@@ -134,7 +135,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<View>(R.id.visibilityBtn).setOnClickListener { chooseVisibility() }
+        val direct = findViewById<MaterialSwitch>(R.id.directToggle)
+        direct.setOnCheckedChangeListener { _, enabled ->
+            if (syncingDirect) return@setOnCheckedChangeListener
+            voicePrefs.edit().putBoolean(VoiceText.DIRECT_INPUT, enabled).apply()
+            refresh()
+            if (enabled && !hasDirect) openDirectSettings()
+        }
         findViewById<View>(R.id.a11ySettingsBtn).apply {
+            isVisible = Build.VERSION.SDK_INT >= 33
+            setOnClickListener { direct.performClick() }
+        }
+        findViewById<View>(R.id.directHelp).apply {
             isVisible = Build.VERSION.SDK_INT >= 33
             setOnClickListener { showDirectSettings() }
         }
@@ -228,6 +240,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openDirectSettings() {
+        val component = android.content.ComponentName(this, HaasAccessibilityService::class.java)
+        try {
+            startActivity(Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString()))
+        } catch (_: android.content.ActivityNotFoundException) {
+            openAccessibilityList()
+        } catch (_: SecurityException) {
+            openAccessibilityList()
+        }
+    }
+
+    private fun openAccessibilityList() {
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        } catch (_: android.content.ActivityNotFoundException) {
+            message("端末の設定から「ユーザー補助」を開いてください")
+        }
+    }
+
     private fun showDirectSettings() {
         if (Build.VERSION.SDK_INT < 33) return
         MaterialAlertDialogBuilder(this)
@@ -235,10 +267,14 @@ class MainActivity : AppCompatActivity() {
             .setMessage(
                 "Gboard などを使いながら声で書き込むには、ユーザー補助の「Haas-ja 直接入力」をオンにします。\n\n" +
                     "録音操作の後、挿入先を確認するため、選択中の文字と前後の短い範囲を端末内で読み取ります。入力内容は保存・送信しません。\n\n" +
-                    "パスワード欄などでは使えません。Android が制限している場合や許可しない場合は、音声メモか音声キーボードを使えます。",
+                    "ホームでオフにするとコピーに切り替わります。許可自体を取り消すにはユーザー補助でオフにしてください。\n\n" +
+                    "アクセスを拒否された場合は、提供元を信頼できるときだけ「アプリ情報」右上のメニューで「制限付き設定を許可」を選び、もう一度設定します。",
             )
             .setPositiveButton("ユーザー補助を開く") { _, _ ->
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                openAccessibilityList()
+            }
+            .setNeutralButton("アプリ情報") { _, _ ->
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
             .setNegativeButton("閉じる", null)
             .show()
@@ -288,15 +324,25 @@ class MainActivity : AppCompatActivity() {
             showOnlyWhileTyping -> "キーボードを開くと波形が現れます"
             else -> getString(R.string.under_mic)
         }
+        val directEnabled = hasDirect && voicePrefs.getBoolean(VoiceText.DIRECT_INPUT, true)
+        syncingDirect = true
+        findViewById<MaterialSwitch>(R.id.directToggle).isChecked = directEnabled
+        syncingDirect = false
         findViewById<TextView>(R.id.holdTip).text = when {
             !ready -> "録音と音声認識は端末内で行います"
-            !hasDirect -> "話した後に「コピーする」をタップ"
+            Build.VERSION.SDK_INT < 33 -> "話した後に「コピーする」をタップ"
+            !directEnabled -> "コピーのみ · 下の「直接入力」で切り替え"
             else -> getString(R.string.hero_desc)
         }
         findViewById<TextView>(R.id.visibilityBtn).text = if (showOnlyWhileTyping) "入力中だけ表示" else "常に表示"
         findViewById<TextView>(R.id.directStatus).apply {
-            text = if (hasDirect) "オン" else "設定する"
-            setTextColor(getColor(if (hasDirect) R.color.haas_mint else R.color.haas_muted))
+            text = when {
+                !hasDirect -> "コピーのみ · ユーザー補助を開く"
+                !directEnabled -> "コピーのみ · 許可済み"
+                !running -> "オン · フロートは停止中"
+                else -> "オン · 入力欄に書き込みます"
+            }
+            setTextColor(getColor(if (directEnabled) R.color.haas_mint else R.color.haas_muted))
         }
         findViewById<TextView>(R.id.imeStatus).text = if (imeEnabled()) "切り替え" else "設定する"
         showWordCount()

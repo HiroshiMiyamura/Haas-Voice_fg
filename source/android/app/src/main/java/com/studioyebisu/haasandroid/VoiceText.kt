@@ -15,6 +15,7 @@ internal val Context.showOnlyWhileTyping: Boolean
 
 internal object VoiceText {
     const val INPUT_ONLY = "inputOnly"
+    const val DIRECT_INPUT = "directInput"
     const val HAPTICS = "haptics"
     const val DROP_PERIOD = "dropPeriod"
     const val WORDS = "words"

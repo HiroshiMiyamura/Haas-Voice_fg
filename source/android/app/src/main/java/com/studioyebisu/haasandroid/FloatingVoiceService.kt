@@ -89,6 +89,11 @@ class FloatingVoiceService : Service() {
     }
     private val preferencesChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == VoiceText.INPUT_ONLY) syncVisibility()
+        if (key == VoiceText.DIRECT_INPUT && active) {
+            clearPress()
+            if (state != State.Idle) cancel()
+            syncVisibility()
+        }
     }
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -267,11 +272,12 @@ class FloatingVoiceService : Service() {
             notice("アプリでモデルを準備")
             return false
         }
-        val destination = HaasAccessibilityService.instance?.destination() ?: Destination.Missing
-        if (destination is Destination.Blocked) {
+        val current = HaasAccessibilityService.instance?.destination() ?: Destination.Missing
+        if (current is Destination.Blocked) {
             syncVisibility()
             return false
         }
+        val destination = if (voicePrefs.getBoolean(VoiceText.DIRECT_INPUT, true)) current else Destination.Missing
         if (!session.start()) return false
         change(State.Recording(destination))
         if (destination is Destination.Editable) {

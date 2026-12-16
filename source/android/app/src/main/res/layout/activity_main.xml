@@ -225,16 +225,36 @@
                 android:paddingHorizontal="16dp"
                 android:paddingVertical="9dp"
                 android:orientation="horizontal"
-                android:focusable="true"
+                android:focusable="false"
+                android:importantForAccessibility="no"
                 android:gravity="center_vertical">
                 <ImageView android:layout_width="22dp" android:layout_height="22dp"
                     android:importantForAccessibility="no" android:src="@drawable/ic_cursor" />
-                <TextView style="@style/VoiceBody" android:layout_width="0dp" android:layout_weight="1"
-                    android:layout_marginStart="14dp" android:text="@string/home_a11ySettingsBtn" />
-                <TextView android:id="@+id/directStatus" style="@style/VoiceHint" android:layout_marginHorizontal="8dp" />
-                <ImageView android:layout_width="16dp" android:layout_height="16dp"
-                    android:importantForAccessibility="no" android:alpha="0.5" android:src="@drawable/ic_chevron" />
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:orientation="vertical"
+                    android:layout_marginStart="14dp" android:layout_marginEnd="8dp">
+                    <TextView style="@style/VoiceBody" android:importantForAccessibility="no"
+                        android:text="@string/home_a11ySettingsBtn" />
+                    <TextView android:id="@+id/directStatus" style="@style/VoiceHint"
+                        android:layout_width="match_parent" android:layout_marginTop="3dp" />
+                </LinearLayout>
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/directToggle"
+                    style="@style/Widget.Material3.CompoundButton.MaterialSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:saveEnabled="false"
+                    android:contentDescription="@string/home_a11ySettingsBtn"
+                    app:showText="false"
+                    app:trackTint="@color/switch_track"
+                    app:thumbTint="@color/switch_thumb" />
             </LinearLayout>
+            <TextView android:id="@+id/directHelp" style="@style/VoiceHint"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:paddingStart="52dp" android:paddingEnd="16dp"
+                android:paddingVertical="8dp" android:background="?attr/selectableItemBackground"
+                android:clickable="true" android:focusable="true"
+                android:textColor="@color/haas_mint" android:text="@string/home_directHelp" />
             <View android:layout_width="match_parent" android:layout_height="1dp"
                 android:layout_marginStart="54dp" android:layout_marginEnd="16dp" android:background="#303238" />
 

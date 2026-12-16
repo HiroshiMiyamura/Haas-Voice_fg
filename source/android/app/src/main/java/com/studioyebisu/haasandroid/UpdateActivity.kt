@@ -59,7 +59,6 @@ class UpdateActivity : AppCompatActivity() {
                 else "定期確認を予約できません。「今すぐ確認」をお使いください。"
             render()
         }
-        checkNow.setOnClickListener { checkOffer() }
         findViewById<View>(R.id.updateNotifications).setOnClickListener {
             open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
@@ -91,13 +90,19 @@ class UpdateActivity : AppCompatActivity() {
         val checked = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(last))
         status.text = when {
             busy -> "更新を確認しています…"
-            message != null -> message
             AppUpdates.suspended(this) -> "現在、配布を停止しています\n確認日時　$checked"
-            release != null -> "${release.versionName} を利用できます"
+            message != null -> message
+            release != null -> "新しいバージョンがあります\n${BuildConfig.VERSION_NAME} → ${release.versionName}\nブラウザで取得し、開いたAPKで「更新」を選びます。"
             last > 0L -> "新しい版の案内はありません\n確認日時　$checked"
             else -> "更新を確認できます"
         }
         checkNow.isEnabled = !busy
+        checkNow.text = when {
+            busy -> "確認中…"
+            release != null -> getString(R.string.updates_download, release.versionName, release.size / 1_000_000.0)
+            else -> getString(R.string.updates_check)
+        }
+        checkNow.setOnClickListener { checkOffer(release) }
         checkNow.alpha = if (busy) .6f else 1f
         val notifications = AppUpdates.notificationsEnabled(this)
         findViewById<View>(R.id.updateNotifications).isVisible = options.notices && !notifications
@@ -134,7 +139,7 @@ class UpdateActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun checkOffer() {
+    private fun checkOffer(requested: AppRelease?) {
         if (busy) return
         val context = applicationContext
         val stop = AtomicBoolean()
@@ -147,13 +152,20 @@ class UpdateActivity : AppCompatActivity() {
                 AppUpdates.check(context, stop::get)
                 null
             } catch (_: Exception) {
-                "更新を確認できませんでした。通信状況や配布ページをご確認ください。"
+                "更新を確認できませんでした。通信状況を確認して、もう一度お試しください。"
             }
             runOnUiThread {
                 if (!stop.get() && operation === stop) {
                     operation = null
                     busy = false
                     message = result
+                    if (requested != null && result == null && requested == AppUpdates.available(this) &&
+                        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                    ) {
+                        val url = "https://github.com/yebisu0529-ship-it/Haas-Voice/releases/download/v${requested.versionName}/Haas-Voice-Android.apk"
+                        open(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+                        return@runOnUiThread
+                    }
                     render()
                 }
             }
