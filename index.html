@@ -7,7 +7,7 @@
 <title>Haas Voice for Android｜端末内で日本語音声入力</title>
 <meta name="description" content="Gboard を開いたまま話すと、カーソルの位置に日本語が入る Android 用の音声入力アプリです。認識は端末内で行います。">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#101115">
+<meta name="theme-color" content="#0a1011">
 <link rel="canonical" href="https://yebisu0529-ship-it.github.io/Haas-Voice/">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -32,16 +32,19 @@
   <div class="wrap topbar-inner">
     <span class="brand">
       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.9 10v4M7.45 6.8v10.4M12 3.8v16.4M16.55 7.6v8.8M21.1 10.7v2.6" fill="none" stroke="#72F0CA" stroke-width="2.8" stroke-linecap="round"/></svg>
-      Haas Voice
+      <span class="brand-name">Haas Voice</span>
     </span>
     <nav class="nav" aria-label="ページ内">
-      <a href="#demo">実演</a>
+      <a href="#demo">実演動画</a>
       <a href="#start">使い方</a>
       <a href="#privacy">権限</a>
       <a href="#faq">FAQ</a>
-      <a href="#download">利用条件</a>
+      <a href="#download">ソース</a>
     </nav>
-    <a class="topbar-link" href="https://github.com/yebisu0529-ship-it/Haas-Voice">GitHub</a>
+    <div class="topbar-actions">
+      <a class="topbar-demo" href="#demo"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 11 6 2 11Z" fill="currentColor"/></svg>実演</a>
+      <a class="topbar-link" href="https://github.com/yebisu0529-ship-it/Haas-Voice">GitHub<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 11 11 3M4 3h7v7" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></a>
+    </div>
   </div>
 </header>
 
@@ -49,41 +52,35 @@
   <section class="hero" aria-labelledby="hero-title">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <p class="eyebrow">Android 用・日本語の音声入力</p>
-        <h1 class="headline" id="hero-title"><span>いつもの</span><span>キーボードに、</span><span>声を足す。</span></h1>
-        <p class="lede">Gboard を開いたまま、話した日本語をカーソルの位置へ。音声認識は端末内で行います。</p>
-
-        <div class="protect-note" id="protect-note">
-          <strong>開発元の Studio Yebisu より</strong>
-          <p>有害な動作を目的としたコードは一切組み込んでおりません。アプリと認識エンジンの<a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source">ソースコードを全文公開</a>しています。</p>
-          <p>Google Play プロテクトがスキャンを求める場合があります。有害との警告やブロックが出たら中止してください。<a href="#how">導入手順</a></p>
-        </div>
+        <p class="eyebrow"><span>Android 向け<wbr><span>日本語音声入力</span></span></p>
+        <h1 class="headline" id="hero-title">
+          <span>いつもの</span><span>キーボードに、</span>
+          <span class="headline-accent">声を足す。<svg class="signal" aria-hidden="true" viewBox="0 0 230 48" fill="none" stroke-linecap="round" stroke-width="3">
+            <defs><linearGradient id="signal-ink"><stop stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity=".22"/></linearGradient></defs>
+            <path stroke="url(#signal-ink)" d="M2 23v2M7 23v2M12 15v18M17 5v38M22 17v14M27 17v14M32 13v22M37 7v34M42 8v32M47 10v28M52 9v30M57 17v14M62 18v12M67 12v24M72 8v32M77 8v32M82 11v26M87 22v4M92 14v20M97 13v22M102 3v42M107 3v42M112 21v6M117 23v2M122 23v2M127 23v2M132 21v6M137 3v42M142 13v22M147 8v32M152 14v20M157 22v4M162 16v16M167 12v24M172 13v22M177 15v18M182 21v6M187 12v24M192 15v18M197 18v12M202 18v12M207 17v14M212 22v4M217 23v2M222 23v2M227 23v2"/>
+          </svg></span>
+        </h1>
+        <p class="lede">Gboard のまま、話した言葉をその場に入力。<br>音声認識はすべてスマホの中で行います。</p>
 
         <div class="get" id="get">
+          <p class="protect-note" id="protect-note">Google Play ストア外での個人配布です。Google Play プロテクトなどで「不明なアプリ」「危険なアプリ」と表示される場合があります。不安な方にはインストールをおすすめしません。危険と判定されたら中止してください。</p>
           <a class="download" id="apk" data-version-code="32" aria-describedby="protect-note conditions" href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/download/v0.3.2/Haas-Voice-Android.apk" type="application/vnd.android.package-archive">
             <span class="download-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 4.5V15m0 0-4.25-4.25M12 15l4.25-4.25M5.5 19.5h13"/></svg></span>
             <span class="download-label">APK をダウンロード</span>
             <span class="download-meta"><span data-release="version">v0.3.2</span> · <span data-release="size">約6 MB</span> · 署名済み</span>
           </a>
           <p id="release-message" role="status" hidden></p>
-          <p class="requirements" id="conditions">必要環境は Android 8.0 以上・arm64-v8a です。<br>直接入力には Android 13 以上、初回の認識には約167 MiB の日本語モデルが必要です。<a href="#tested">動作確認の範囲</a></p>
-          <p class="alternate"><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source">この版のソースを読む</a><span class="sep" aria-hidden="true">／</span><a href="#download">署名と利用条件</a></p>
+          <p class="requirements" id="conditions">Android 8 以上（arm64-v8a）<span>直接入力は Android 13 以上</span><br>初回に日本語モデル約167 MiB を取得。<a href="#tested">対応環境</a></p>
+          <p class="oss-note">アプリと認識エンジンの<a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source">ソースコードを全文公開</a>。<br><a href="https://github.com/yebisu0529-ship-it/Haas-Voice">GitHub でフォーク</a>して、自分好みに改造できます。</p>
         </div>
 
         <div class="handoff">
           <img src="assets/qr.svg" width="88" height="88" alt="このページを開く QR コード" loading="lazy" decoding="async">
           <p><strong>スマートフォンで開く</strong>Android のカメラで読み取ってください。</p>
         </div>
-
-        <p class="indie">Google Play 以外での配布です。<a href="LICENSE.txt">Apache License 2.0</a></p>
       </div>
 
       <figure class="demo" id="demo" aria-labelledby="demo-title">
-        <figcaption class="demo-caption">
-          <h2 class="demo-title" id="demo-title">Galaxy S26 Ultra で実演 · 39秒</h2>
-          <p>音声入力から取り消しまで。<br>音声・日本語字幕付き。</p>
-          <a href="#clips">操作別の短い動画を見る ↓</a>
-        </figcaption>
         <div class="device">
           <video class="demo-video" controls playsinline preload="none" poster="media/poster.jpg" width="1080" height="1920" aria-labelledby="demo-title">
             <source src="media/demo.mp4" type="video/mp4">
@@ -91,30 +88,20 @@
             <a href="media/demo.mp4">実演の動画（MP4）を開く</a>
           </video>
         </div>
+        <figcaption class="demo-caption">
+          <div class="demo-head">
+            <h2 class="demo-title" id="demo-title">Galaxy S26 Ultra で実演</h2>
+            <span class="demo-duration">39秒</span>
+          </div>
+          <p class="demo-desc">音声入力から取り消しまで。音声・日本語字幕付き。</p>
+          <a class="demo-more" href="#clips">操作別の短い動画を見る <span aria-hidden="true">↓</span></a>
+        </figcaption>
       </figure>
     </div>
   </section>
 
-  <section class="section" id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <h2 class="section-title" id="how-title">スマホにインストールする</h2>
-      <p class="statement">このページから署名済みの APK をダウンロードし、Android で開きます。</p>
-      <dl class="facts">
-        <div class="fact">
-          <dt>Android の確認画面</dt>
-          <dd>ファイル名は「Haas-Voice-Android.apk」です。入手先とアプリ名を確認して、端末の案内に従ってください。Haas Voice が自動でインストールを行うことはありません。</dd>
-        </div>
-        <div class="fact">
-          <dt>スキャンを求められたとき</dt>
-          <dd><a href="https://support.google.com/googleplay/answer/2812853?hl=ja">Google Play プロテクト</a>を有効にしたまま、画面の説明を確認してください。スキャンの案内と、有害なアプリとしての警告は別です。警告やブロックが出た場合はインストールを中止してください。</dd>
-        </div>
-      </dl>
-      <p class="aside" id="tested">v0.3.2 は Galaxy S26 Ultra（Android 17）と Android 15 のエミュレーターで動作を確認しています。実機には開発用の USB 接続で導入しました。Android 8〜12 の動作と、ブラウザからのインストール時の Play プロテクトの判定は未確認です。</p>
-    </div>
-  </section>
-
   <section class="section" id="start" aria-labelledby="start-title">
-    <div class="wrap">
+    <div class="wrap" id="how">
       <h2 class="section-title" id="start-title">最初のひと言を入力する</h2>
       <ol class="steps">
         <li class="step">
@@ -130,6 +117,7 @@
           <p>「フロートマイク」をオンにすると、入力欄を選んでキーボードを開いたときだけ波形が現れます。タップして話し、✓ で確定。長押しなら離すと確定します。</p>
         </li>
       </ol>
+      <p class="aside" id="tested">v0.3.2 は Galaxy S26 Ultra（Android 17）と Android 15 のエミュレーターで動作を確認しています。実機には開発用の USB 接続で導入しました。Android 8〜12 の動作と、ブラウザからのインストール時の Play プロテクトの判定は未確認です。</p>
       <p class="aside">Gboard のまま直接入力するには、Android 13 以上で<a href="#privacy">権限の内容</a>を確認し、「直接入力」をオンにします。オフのままでも、認識結果を自分でコピーできます。標準の「入力中だけ表示」では、キーボードを閉じると録音も取り消されます。物理キーボードなどをお使いの場合は「常に表示」も選べます。</p>
     </div>
   </section>
@@ -152,7 +140,7 @@
           <figcaption>絵文字</figcaption>
         </figure>
       </div>
-      <p class="aside"><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/download/v0.3.2/Haas-Voice-Images.zip">画像をまとめてダウンロード（ZIP）</a>　画面写真、アプリアイコン、紹介画像、配布ページの QR コードなどを収録しています。</p>
+      <p class="aside"><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/download/v0.3.2/Haas-Voice-Images.zip">画像一式をダウンロード（ZIP）</a><br>画面写真、アプリアイコン、紹介画像、配布ページの QR コードを収録しています。</p>
     </div>
   </section>
 
@@ -205,7 +193,7 @@
       <div class="faq">
         <details>
           <summary>警告やブロックが出たら？</summary>
-          <p>インストールを中止してください。Play プロテクトは有効のままにしてください。ソースの公開や署名は、安全性や Google の承認を保証するものではありません。</p>
+          <p><a href="https://support.google.com/googleplay/answer/2812853?hl=ja">Google Play プロテクト</a>が危険と判定したり、インストールをブロックしたりした場合は中止してください。</p>
         </details>
         <details>
           <summary>ユーザー補助を使わずに入力できますか？</summary>
