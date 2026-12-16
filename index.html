@@ -232,6 +232,11 @@
         </div>
         <div class="hvc-entry">
           <dt>専門辞書</dt><dd>開発と AI の標準辞書は端末内で使えます。追加辞書は選んだときだけ GitHub から取得し、SHA-256 を照合します。個人辞書は送信しません。</dd>
+          <dd class="hvc-src">
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.3/source/android/app/src/main/java/com/studioyebisu/haasandroid/TechDictionary.kt"><span>辞書の取得と照合</span><code>TechDictionary.kt</code></a>
+          </dd>
+        </div>
+        <div class="hvc-entry">
           <dt>認識モデルの取得</dt>
           <dd>Hugging Face から利用者の操作でダウンロードします。取り込み時とアプリ起動後の初回読み込み時に、ファイルのサイズと SHA-256 を検査します。</dd>
           <dd class="hvc-src">
