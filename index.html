@@ -100,101 +100,161 @@
     </div>
   </section>
 
-  <section class="section" id="start" aria-labelledby="start-title">
-    <div class="wrap" id="how">
-      <h2 class="section-title" id="start-title">最初のひと言を入力する</h2>
-      <ol class="steps">
-        <li class="step">
-          <h3>日本語モデルを用意</h3>
-          <p>アプリの「ダウンロード」を押します。すでに三値版をお持ちなら「ファイルを選ぶ」から取り込めます。</p>
-        </li>
-        <li class="step">
-          <h3>音声メモで試す</h3>
-          <p>「話す」を押し、マイクの使用を許可します。アプリ内だけで試すなら、重ねて表示やユーザー補助は不要です。</p>
-        </li>
-        <li class="step">
-          <h3>他のアプリで話す</h3>
-          <p>「フロートマイク」をオンにすると、入力欄を選んでキーボードを開いたときだけ波形が現れます。タップして話し、✓ で確定。長押しなら離すと確定します。</p>
-        </li>
-      </ol>
-      <p class="aside" id="tested">v0.3.2 は Galaxy S26 Ultra（Android 17）と Android 15 のエミュレーターで動作を確認しています。実機には開発用の USB 接続で導入しました。Android 8〜12 の動作と、ブラウザからのインストール時の Play プロテクトの判定は未確認です。</p>
-      <p class="aside">Gboard のまま直接入力するには、Android 13 以上で<a href="#privacy">権限の内容</a>を確認し、「直接入力」をオンにします。オフのままでも、認識結果を自分でコピーできます。標準の「入力中だけ表示」では、キーボードを閉じると録音も取り消されます。物理キーボードなどをお使いの場合は「常に表示」も選べます。</p>
-    </div>
-  </section>
-
-  <section class="section" id="screens" aria-labelledby="screens-title">
-    <div class="wrap">
-      <h2 class="section-title" id="screens-title">音声も、絵文字も。</h2>
-      <p class="statement">キーボードを Haas Voice に切り替えると、マイクと絵文字を一つの画面から使えます。絵文字は続けて入力でき、「音声」を押すとマイクに戻ります。</p>
-      <div class="screens">
+<section class="hvc" id="screens" aria-labelledby="screens-title">
+    <div class="wrap hvc-screens">
+      <div>
+        <h2 class="hvc-title" id="screens-title"><span>音声も、</span><span>絵文字も。</span></h2>
+        <p class="hvc-lead">キーボードを Haas Voice に切り替えると、マイクと絵文字を一つの画面から使えます。</p>
+      </div>
+      <div class="hvc-keys">
         <figure>
-          <a href="images/home.png"><img src="images/home.png" width="1080" height="2400" loading="lazy" decoding="async" alt="フロートマイクや直接入力を設定できるホーム画面を拡大"></a>
-          <figcaption>ホーム</figcaption>
+          <a class="hvc-shot" href="images/voice-keyboard.png"><img class="hvc-band hvc-band-voice" src="images/voice-keyboard.png" width="1080" height="2400" loading="lazy" decoding="async" alt="音声入力ボタンの下に、絵文字、取り消し、すべて選択、句読点、削除、改行のキーが並ぶ音声キーボード（画面全体を開く）"></a>
+          <figcaption class="hvc-cap"><strong>音声</strong>句読点、改行、削除、すべて選択のほか、直前の音声入力を取り消すキーもあります。</figcaption>
         </figure>
         <figure>
-          <a href="images/voice-keyboard.png"><img src="images/voice-keyboard.png" width="1080" height="2400" loading="lazy" decoding="async" alt="音声入力と句読点、取り消しキーの付いたキーボードを拡大"></a>
-          <figcaption>音声入力</figcaption>
-        </figure>
-        <figure>
-          <a href="images/emoji.png"><img src="images/emoji.png" width="1080" height="2400" loading="lazy" decoding="async" alt="絵文字をカテゴリから選べるパレットを拡大"></a>
-          <figcaption>絵文字</figcaption>
+          <a class="hvc-shot" href="images/emoji.png"><img class="hvc-band hvc-band-emoji" src="images/emoji.png" width="1080" height="2400" loading="lazy" decoding="async" alt="顔の絵文字が並ぶパレット。上にカテゴリ、下に「音声」ボタン（画面全体を開く）"></a>
+          <figcaption class="hvc-cap"><strong>絵文字</strong>5つのカテゴリから続けて入力できます。「音声」を押すとマイクに戻ります。</figcaption>
         </figure>
       </div>
-      <p class="aside"><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/download/v0.3.2/Haas-Voice-Images.zip">画像一式をダウンロード（ZIP）</a><br>画面写真、アプリアイコン、紹介画像、配布ページの QR コードを収録しています。</p>
+      <div class="hvc-home">
+        <figure>
+          <a class="hvc-shot" href="images/home.png"><img class="hvc-band hvc-band-list" src="images/home.png" width="1080" height="2400" loading="lazy" decoding="async" alt="ホーム画面の入力設定。直接入力、音声キーボード、単語登録の3項目（画面全体を開く）"></a>
+          <figcaption class="hvc-cap"><strong>ホーム</strong>「音声キーボード」から切り替えます。「単語登録」を使うと、認識した「えびす」を「ヱビス」のように、決めた表記へ置き換えられます。</figcaption>
+        </figure>
+        <p class="hvc-note"><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/download/v0.3.2/Haas-Voice-Images.zip">画像一式をダウンロード（ZIP）</a><br>画面写真、アプリアイコン、紹介画像、配布ページの QR コードを収録しています。画面は Android 15 のエミュレーターで撮影しました。</p>
+      </div>
     </div>
   </section>
 
-  <section class="section" id="clips" aria-labelledby="clips-title">
+  <section class="hvc" id="clips" aria-labelledby="clips-title">
     <div class="wrap">
-      <h2 class="section-title" id="clips-title">操作別に見る</h2>
-      <ul class="clips" role="list">
-        <li><a href="media/tap.mp4"><span>タップして音声入力</span><small>10秒</small></a></li>
-        <li><a href="media/hold.mp4"><span>長押しで文の途中に挿入</span><small>8秒</small></a></li>
-        <li><a href="media/edit.mp4"><span>選択した言葉を置換・元に戻す</span><small>10秒</small></a></li>
-        <li><a href="media/gestures.mp4"><span>マイクの移動・録音の取り消し</span><small>12秒</small></a></li>
+      <div class="hvc-head">
+        <h2 class="hvc-title" id="clips-title"><span>話す、</span><span>差し込む、</span><span>直す、</span><span>やめる。</span></h2>
+        <p class="hvc-lead">Galaxy S26 Ultra の実機画面を等速で収録しました。押すと、音声つきの短い動画が開きます。</p>
+      </div>
+      <ul class="hvc-tracks" role="list">
+        <li class="hvc-track">
+          <h3 class="hvc-verb"><a href="media/tap.mp4" type="video/mp4"><svg class="hvc-play" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle cx="22" cy="22" r="21"/><path d="M18 14.5v15L30.5 22z"/></svg>話す<span class="hvc-vh">（動画を開く）</span></a></h3>
+          <div class="hvc-voice"><svg class="hvc-wave" width="171" height="38" viewBox="0 0 214 48" preserveAspectRatio="xMinYMid meet" aria-hidden="true" focusable="false"><path d="M2 5v38M7 11v26M12 13v22M17 18v12M22 7v34M27 7v34M32 7v34M37 8v32M42 8v32M47 12v24M52 18v12M57 12v24M62 7v34M67 6v36M72 8v32M77 12v24M82 21v6M87 10v28M92 11v26M97 4v40M102 3v42M107 15v18M112 23v2M117 23v2M122 23v2M127 23v2M132 14v20M137 3v42M142 13v22M147 6v36M152 12v24M157 20v8M162 13v22M167 10v28M172 10v28M177 15v18M182 12v24M187 14v20M192 10v28M197 12v24M202 16v16M207 15v18M212 13v22"/></svg></div>
+          <p class="hvc-time">10秒</p>
+          <div class="hvc-result">
+            <p class="hvc-said"><ins>明日の打ち合わせは午後3時からです</ins><i class="hvc-caret" aria-hidden="true"></i></p>
+            <p class="hvc-how">波形をタップして話し、✓ で確定します。</p>
+          </div>
+        </li>
+        <li class="hvc-track">
+          <h3 class="hvc-verb"><a href="media/hold.mp4" type="video/mp4"><svg class="hvc-play" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle cx="22" cy="22" r="21"/><path d="M18 14.5v15L30.5 22z"/></svg>差し込む<span class="hvc-vh">（動画を開く）</span></a></h3>
+          <div class="hvc-voice"><svg class="hvc-wave" width="59" height="38" viewBox="0 0 74 48" preserveAspectRatio="xMinYMid meet" aria-hidden="true" focusable="false"><path d="M2 10v28M7 3v42M12 7v34M17 18v12M22 15v18M27 12v24M32 7v34M37 6v36M42 6v36M47 9v30M52 23v2M57 8v32M62 7v34M67 11v26M72 10v28"/></svg></div>
+          <p class="hvc-time">8秒</p>
+          <div class="hvc-result">
+            <p class="hvc-said">午後は<ins>来週の予定</ins><i class="hvc-caret" aria-hidden="true"></i>を確認する。</p>
+            <p class="hvc-how">カーソルを置き、長押しで話して指を離します。</p>
+          </div>
+        </li>
+        <li class="hvc-track">
+          <h3 class="hvc-verb"><a href="media/edit.mp4" type="video/mp4"><svg class="hvc-play" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle cx="22" cy="22" r="21"/><path d="M18 14.5v15L30.5 22z"/></svg>直す<span class="hvc-vh">（動画を開く）</span></a></h3>
+          <div class="hvc-voice"><svg class="hvc-wave" width="91" height="38" viewBox="0 0 114 48" preserveAspectRatio="xMinYMid meet" aria-hidden="true" focusable="false"><path d="M2 6v36M7 4v40M12 8v32M17 8v32M22 22v4M27 7v34M32 11v26M37 14v20M42 19v10M47 21v6M52 12v24M57 12v24M62 9v30M67 3v42M72 10v28M77 8v32M82 17v14M87 10v28M92 9v30M97 21v6M102 23v2M107 20v8M112 7v34"/></svg></div>
+          <p class="hvc-time">10秒</p>
+          <div class="hvc-result">
+            <p class="hvc-said">昼食は<del>サンドイッチ</del><ins>きのこのクリームパスタ</ins><i class="hvc-caret" aria-hidden="true"></i>にする。</p>
+            <p class="hvc-how">言葉を選び、長押しで話すと、そこだけ置き換わります。矢印で元に戻せます。</p>
+          </div>
+        </li>
+        <li class="hvc-track hvc-track-off">
+          <h3 class="hvc-verb"><a href="media/gestures.mp4" type="video/mp4"><svg class="hvc-play" viewBox="0 0 44 44" aria-hidden="true" focusable="false"><circle cx="22" cy="22" r="21"/><path d="M18 14.5v15L30.5 22z"/></svg>やめる<span class="hvc-vh">（動画を開く）</span></a></h3>
+          <div class="hvc-voice"><svg class="hvc-wave" width="59" height="38" viewBox="0 0 74 48" preserveAspectRatio="xMinYMid meet" aria-hidden="true" focusable="false"><path d="M2 10v28M7 3v42M12 7v34M17 18v12M22 15v18M27 12v24M32 7v34M37 6v36M42 6v36M47 9v30M52 23v2M57 8v32M62 7v34M67 11v26M72 10v28"/></svg></div>
+          <p class="hvc-time">12秒</p>
+          <div class="hvc-result">
+            <p class="hvc-said"><i class="hvc-caret" aria-hidden="true"></i>文字は入りません</p>
+            <p class="hvc-how">長押し中に上へ滑らせて離すと、録音を取り消します。長押しになる前にドラッグすれば、録音せずに波形を動かせます。</p>
+          </div>
+        </li>
       </ul>
-      <p class="aside">開発時に Galaxy S26 Ultra で撮影した実機画面からデモ用メモと Gboard の部分を抜き出し、等速で収録しました。端末のスピーカーから流した合成音声をマイクで拾って認識しています。動画には再生に使った音声を合わせています。</p>
+      <p class="hvc-note">開発時の実機画面から、デモ用メモと Gboard の部分を抜き出しています。端末のスピーカーから流した合成音声をマイクで拾って認識し、動画には再生に使った音声を合わせました。波形もその音声から描いています。</p>
     </div>
   </section>
 
-  <section class="section" id="privacy" aria-labelledby="privacy-title">
+  <section class="hvc" id="start" aria-labelledby="start-title">
+    <span id="how"></span>
+    <div class="wrap hvc-start">
+      <h2 class="hvc-title" id="start-title"><span>最初の</span><span>ひと言まで。</span></h2>
+      <ol class="hvc-steps" role="list">
+        <li class="hvc-step">
+          <div>
+            <h3>日本語モデルを用意</h3>
+            <p>アプリの「ダウンロード」を押して、約167 MiB のモデルを取得します。すでに三値版をお持ちなら「ファイルを選ぶ」から取り込めます。</p>
+          </div>
+        </li>
+        <li class="hvc-step">
+          <div>
+            <h3>音声メモで試す</h3>
+            <p>「話す」を押し、マイクの使用を許可します。アプリ内だけで試すなら、重ねて表示やユーザー補助は不要です。</p>
+          </div>
+          <a class="hvc-shot" href="images/home.png"><img class="hvc-band hvc-band-memo" src="images/home.png" width="1080" height="2400" loading="lazy" decoding="async" alt="ホーム画面の「音声メモ」。右下に「話す」ボタン（画面全体を開く）"></a>
+        </li>
+        <li class="hvc-step">
+          <div>
+            <h3>他のアプリで話す</h3>
+            <p>「フロートマイク」をオンにすると、入力欄を選んでキーボードを開いたときだけ波形が現れます。タップして話し、✓ で確定。長押しなら離すと確定します。</p>
+          </div>
+          <a class="hvc-shot" href="images/home.png"><img class="hvc-band hvc-band-float" src="images/home.png" width="1080" height="2400" loading="lazy" decoding="async" alt="ホーム画面の「フロートマイク」。右上のスイッチがオン（画面全体を開く）"></a>
+        </li>
+      </ol>
+      <div class="hvc-notes">
+        <p>Gboard のまま直接入力するには、Android 13 以上で<a href="#privacy">権限の内容</a>を確認し、「直接入力」をオンにします。オフのままでも、認識結果を自分でコピーできます。</p>
+        <p>標準の「入力中だけ表示」では、キーボードを閉じると録音も取り消されます。物理キーボードなどをお使いの場合は「常に表示」も選べます。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="hvc" id="privacy" aria-labelledby="privacy-title">
     <div class="wrap">
-      <h2 class="section-title" id="privacy-title">権限と通信をソースで確認する</h2>
-      <p class="statement">声を文字にする処理は端末内で完結します。録音や認識結果の履歴をファイルには残しません。単語登録と設定は端末内に保存します。</p>
-      <dl class="facts">
-        <div class="fact">
+      <div class="hvc-head">
+        <h2 class="hvc-title" id="privacy-title"><span>声は、</span><span>端末の外へ</span><span>出ません。</span></h2>
+        <p class="hvc-lead">音声認識は端末内で完結し、録音や認識結果の履歴をファイルに残しません。単語登録と設定は端末内に保存します。通信は日本語モデルの取得と更新情報の確認に使います。権限の使いみちはソースで確かめられます。</p>
+      </div>
+      <dl class="hvc-ledger">
+        <div class="hvc-entry">
           <dt>マイクと重ねて表示</dt>
-          <dd>フロートは待機中に録音しません。操作して録音を始めてから最長2分で確定し、画面をロックすると中止します。マイクを動かすときは長押しになる前にドラッグします。</dd>
-          <dd><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/DictationSession.kt">録音の開始と終了</a> · <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/AndroidManifest.xml">要求する権限</a></dd>
+          <dd>フロートは待機中に録音しません。操作して録音を始めてから最長2分で確定し、画面をロックすると中止します。</dd>
+          <dd class="hvc-src">
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/DictationSession.kt"><span>録音の開始と終了</span><code>DictationSession.kt</code></a>
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/AndroidManifest.xml"><span>要求する権限</span><code>AndroidManifest.xml</code></a>
+          </dd>
         </div>
-        <div class="fact">
+        <div class="hvc-entry">
           <dt>直接入力とユーザー補助</dt>
           <dd>入力中の欄に書き込むための任意の機能です。画面全体を取得する設定はオフです。録音操作の後、選択部分とその前後の文字列（前後各24、選択部分は最大512 UTF-16 コード単位）を使って入力位置を照合します。入力後の取り消しにも使います。</dd>
-          <dd><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/res/xml/accessibility_service_config.xml">ユーザー補助の設定</a> · <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/HaasAccessibilityService.kt">入力先の照合</a></dd>
+          <dd class="hvc-src">
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/res/xml/accessibility_service_config.xml"><span>ユーザー補助の設定</span><code>accessibility_service_config.xml</code></a>
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/HaasAccessibilityService.kt"><span>入力先の照合</span><code>HaasAccessibilityService.kt</code></a>
+          </dd>
         </div>
-        <div class="fact">
+        <div class="hvc-entry">
           <dt>認識モデルの取得</dt>
           <dd>Hugging Face から利用者の操作でダウンロードします。取り込み時とアプリ起動後の初回読み込み時に、ファイルのサイズと SHA-256 を検査します。</dd>
-          <dd><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/HaasEngine.kt">取得先とハッシュ値</a> · <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source/crates/haas-core/src">Rust の認識処理</a></dd>
+          <dd class="hvc-src">
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/HaasEngine.kt"><span>取得先とハッシュ値</span><code>HaasEngine.kt</code></a>
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source/crates/haas-core/src"><span>Rust の認識処理</span><code>crates/haas-core/src</code></a>
+          </dd>
         </div>
-        <div class="fact">
+        <div class="hvc-entry">
           <dt>更新のお知らせ</dt>
           <dd>初期設定はオンです。1日1回を目安に、従量制でない回線で端末を使っていない間に GitHub Pages の更新情報を確認します。設定の「アプリ更新」でオフにできます。</dd>
-          <dd><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/ReleaseClient.kt">通信の内容</a> · <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/AppUpdates.kt">更新の確認条件</a></dd>
+          <dd class="hvc-src">
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/ReleaseClient.kt"><span>通信の内容</span><code>ReleaseClient.kt</code></a>
+            <a href="https://github.com/yebisu0529-ship-it/Haas-Voice/blob/v0.3.2/source/android/app/src/main/java/com/studioyebisu/haasandroid/AppUpdates.kt"><span>更新の確認条件</span><code>AppUpdates.kt</code></a>
+          </dd>
         </div>
       </dl>
-      <p class="aside">入力欄の種類は相手のアプリが通知します。パスワード欄と判定した場所では直接入力をしませんが、判定できない場合があります。機密情報の入力には使わず、送信前に内容を確認してください。Haas Voice が入力先で送信ボタンを押すことはありません。</p>
+      <p class="hvc-note">入力欄の種類は相手のアプリが通知します。パスワード欄と判定した場所では直接入力をしませんが、判定できない場合があります。機密情報の入力には使わず、送信前に内容を確認してください。Haas Voice が入力先で送信ボタンを押すことはありません。</p>
     </div>
   </section>
 
-  <section class="section" id="faq" aria-labelledby="faq-title">
-    <div class="wrap faq-layout">
-      <h2 class="section-title" id="faq-title">よくある質問</h2>
-      <div class="faq">
-        <details>
-          <summary>警告やブロックが出たら？</summary>
-          <p><a href="https://support.google.com/googleplay/answer/2812853?hl=ja">Google Play プロテクト</a>が危険と判定したり、インストールをブロックしたりした場合は中止してください。</p>
-        </details>
+  <section class="hvc" id="faq" aria-labelledby="faq-title">
+    <div class="wrap hvc-faq">
+      <h2 class="hvc-title" id="faq-title">よくある質問</h2>
+      <div>
         <details>
           <summary>ユーザー補助を使わずに入力できますか？</summary>
           <p>はい。音声メモ、フロートからの手動コピー、専用の音声キーボードを選べます。普段のキーボードのまま他のアプリに直接入力する機能には、Android 13 以上とユーザー補助の設定が必要です。</p>
@@ -209,49 +269,63 @@
         </details>
         <details>
           <summary>APK とソースの対応を確認するには？</summary>
-          <p>公開ソースを手元でビルドし、配布 APK の署名を確認した上で、中のファイルを比較できます。<a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source">ビルドと比較の手順</a>を用意しました。</p>
+          <p>公開ソースを手元でビルドし、配布 APK の署名を確認した上で、中のファイルを比較できます。<a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source">ビルドと比較の手順</a>を用意しました。一致から分かるのはビルド内容の対応で、安全性を保証するものではありません。</p>
+        </details>
+        <details>
+          <summary>警告やブロックが出たら？</summary>
+          <p><a href="https://support.google.com/googleplay/answer/2812853?hl=ja">Google Play プロテクト</a>が危険と判定したり、インストールをブロックしたりした場合は中止してください。</p>
         </details>
       </div>
     </div>
   </section>
 
-  <section class="section" id="download" aria-labelledby="download-title">
-    <div class="wrap source-layout">
-      <div>
-        <h2 class="section-title" id="download-title">ソースとライセンス</h2>
-        <p class="source-text">Haas Voice は <strong>Apache License 2.0</strong> のオープンソースソフトウェアです。Android アプリ、Rust 推論エンジン、ビルドと照合の手順を公開しています。</p>
-        <p class="source-text">Haas-ja-v1.0 と、端末で使う三値版モデルも Apache License 2.0 です。モデルは APK に同梱せず、初回に別途取得します。</p>
-        <ul class="links" role="list">
-          <li><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source">v0.3.2 のソース・ビルド手順</a></li>
-          <li><a href="licenses/Terms.txt">ライセンスの適用範囲</a></li>
-          <li><a href="https://huggingface.co/third-intelligence/Haas-ja-v1.0#license">Third Intelligence の原版</a> · <a href="https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary">三値版モデル</a></li>
-          <li><a href="licenses/model.txt">モデルの変更内容と出典</a></li>
-          <li><a href="licenses/android.txt">Android ライブラリ</a> · <a href="licenses/rust.txt">Rust ライブラリ</a></li>
-          <li><a href="licenses/Apache-2.0.txt">Apache License 2.0 全文</a></li>
-        </ul>
+  <section class="hvc" id="download" aria-labelledby="download-title">
+    <div class="wrap">
+      <div class="hvc-open">
+        <h2 class="hvc-title" id="download-title"><span>コードは</span><span>全文公開。</span><span>改造も</span><span>どうぞ。</span></h2>
+        <div>
+          <p>Haas Voice v0.3.2 は <strong>Apache License 2.0</strong> のオープンソースソフトウェア（OSS）です。Android アプリと Rust の認識エンジンのコードを全文公開し、ビルドと照合の手順も添えました。GitHub でフォークして、自分の使い方に合わせて改造してかまいません。</p>
+          <p class="hvc-btns"><a class="hvc-btn hvc-btn-dark" href="https://github.com/yebisu0529-ship-it/Haas-Voice">GitHub のリポジトリ</a><a class="hvc-btn" href="https://github.com/yebisu0529-ship-it/Haas-Voice/tree/v0.3.2/source">v0.3.2 のソースとビルド手順</a></p>
+        </div>
       </div>
-      <div class="release-panel">
-        <p class="release-heading">Haas Voice for Android · v0.3.2</p>
-        <dl class="release">
-          <div><dt>APK のサイズ</dt><dd><code data-release="bytes">6,185,615 バイト</code></dd></div>
-          <div><dt>APK の SHA-256</dt><dd><code data-release="sha256">d687e6abb050ab5bd32a0668a419681a8b4ad769155a81bc1b9a7de5fcb3a398</code></dd></div>
-          <div><dt>署名証明書の SHA-256</dt><dd><code>2a5a60065374cb5704a41d54b0578f0d452e0b0d494f7297f5931c1877c9d086</code></dd></div>
-        </dl>
-        <p><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/tag/v0.3.2">GitHub Releases</a> · <a href="release.json">更新情報（JSON）</a></p>
-        <a href="#protect-note">ダウンロードへ戻る ↑</a>
+      <div class="hvc-files">
+        <div class="hvc-records">
+          <h3>v0.3.2 の署名と検証範囲</h3>
+          <dl>
+            <div><dt>APK のサイズ</dt><dd><code data-release="bytes">6,185,615 バイト</code></dd></div>
+            <div><dt>APK の SHA-256</dt><dd><code data-release="sha256">d687e6abb050ab5bd32a0668a419681a8b4ad769155a81bc1b9a7de5fcb3a398</code></dd></div>
+            <div><dt>署名証明書の SHA-256</dt><dd><code>2a5a60065374cb5704a41d54b0578f0d452e0b0d494f7297f5931c1877c9d086</code></dd></div>
+            <div class="hvc-tested" id="tested"><dt>動作確認の範囲</dt><dd><strong>確認済み</strong>Galaxy S26 Ultra（Android 17）と Android 15 のエミュレーター。実機には開発用の USB 接続で導入しました。</dd><dd><strong>未確認</strong>Android 8〜12 の動作と、ブラウザからのインストール時の Play プロテクトの判定。</dd></div>
+          </dl>
+          <p class="hvc-links"><a href="https://github.com/yebisu0529-ship-it/Haas-Voice/releases/tag/v0.3.2">GitHub Releases</a><a href="release.json">更新情報（JSON）</a></p>
+        </div>
+        <div class="hvc-licenses">
+          <h3>ライセンスと出典</h3>
+          <p>Haas-ja-v1.0 と、端末で使う三値版モデルも Apache License 2.0 です。モデルは APK に同梱せず、初回に別途取得します。</p>
+          <ul class="hvc-links" role="list">
+            <li><a href="licenses/Apache-2.0.txt">Apache License 2.0 全文</a></li>
+            <li><a href="licenses/Terms.txt">ライセンスの適用範囲</a></li>
+            <li><a href="https://huggingface.co/third-intelligence/Haas-ja-v1.0#license">Third Intelligence の原版</a></li>
+            <li><a href="https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary">三値版モデル</a></li>
+            <li><a href="licenses/model.txt">モデルの変更内容と出典</a></li>
+            <li><a href="licenses/android.txt">Android ライブラリ</a></li>
+            <li><a href="licenses/rust.txt">Rust ライブラリ</a></li>
+          </ul>
+          <a class="hvc-btn" href="#protect-note">ダウンロードへ戻る<span aria-hidden="true">↑</span></a>
+        </div>
       </div>
     </div>
   </section>
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-inner">
-    <p class="footer-brand">
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.9 10v4M7.45 6.8v10.4M12 3.8v16.4M16.55 7.6v8.8M21.1 10.7v2.6" fill="none" stroke="#72F0CA" stroke-width="2.8" stroke-linecap="round"/></svg>
-      Haas Voice
-    </p>
-    <p>個人が開発しているアプリです。Google や Samsung の製品ではありません。</p>
-    <p class="fine">Android と Gboard は Google LLC の商標です。Galaxy は Samsung Electronics Co., Ltd. の商標です。</p>
+<footer class="hvc-foot">
+  <div class="wrap hvc-foot-inner">
+    <p class="hvc-foot-brand"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2.9 10v4M7.45 6.8v10.4M12 3.8v16.4M16.55 7.6v8.8M21.1 10.7v2.6" fill="none" stroke="#72F0CA" stroke-width="2.8" stroke-linecap="round"/></svg>Haas Voice</p>
+    <div>
+      <p>個人が開発しているアプリです。Google や Samsung の製品ではありません。</p>
+      <p>Android と Gboard は Google LLC の商標です。Galaxy は Samsung Electronics Co., Ltd. の商標です。</p>
+      <p>© 2026 Studio Yebisu</p>
+    </div>
   </div>
 </footer>
 </body>
