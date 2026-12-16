@@ -8,6 +8,30 @@ import org.junit.Test
 class VoiceInputTest {
     private fun press() = MicPress(10f, 60f).apply { down() }
 
+    @Test fun onlyACompletedDragCircleOpensTheDictionary() {
+        val mic = press()
+        fun circle() {
+            for (i in 1..36) {
+                val angle = Math.PI * i / 18
+                mic.move(42f * (kotlin.math.cos(angle).toFloat() - 1f), 42f * kotlin.math.sin(angle).toFloat())
+            }
+        }
+        circle()
+        assertEquals(Action.NONE, mic.hold())
+        assertEquals(Action.ADD_WORD, mic.up(640, false))
+        assertEquals(Action.NONE, mic.up(650, false))
+        mic.down()
+        circle()
+        assertEquals(Action.DOCK, mic.up(640, true))
+        mic.down()
+        assertEquals(Action.START_HOLD, mic.hold())
+        circle()
+        assertEquals(Action.COMMIT, mic.up(1100, false))
+        mic.down()
+        mic.move(90f, 0f)
+        assertEquals(Action.DOCK, mic.up(300, false))
+    }
+
     @Test fun tapKeepsTheMicOpenOnlyUntilSecondTap() {
         val mic = press()
         assertEquals(Action.NONE, mic.move(3f, 4f))

@@ -29,25 +29,13 @@ internal object VoiceText {
     }
 
     fun format(context: Context, raw: String) =
-        format(raw, words(context), context.voicePrefs.getBoolean(DROP_PERIOD, false))
+        format(raw, TechDictionary.current(context), context.voicePrefs.getBoolean(DROP_PERIOD, false))
 
-    fun format(raw: String, words: Map<String, String>, dropPeriod: Boolean): String {
-        val phrases = words.keys.filter { it.isNotBlank() }.sortedByDescending(String::length)
-        val source = raw.trim()
-        val text = if (phrases.isEmpty()) {
-            source
-        } else buildString {
-            var index = 0
-            while (index < source.length) {
-                val phrase = phrases.firstOrNull { source.startsWith(it, index) }
-                if (phrase == null) {
-                    append(source[index++])
-                } else {
-                    append(words.getValue(phrase))
-                    index += phrase.length
-                }
-            }
-        }
+    fun format(raw: String, words: Map<String, String>, dropPeriod: Boolean) =
+        format(raw, TermMatcher(emptyMap(), words), dropPeriod)
+
+    private fun format(raw: String, matcher: TermMatcher, dropPeriod: Boolean): String {
+        val text = matcher.replace(raw.trim())
         return if (dropPeriod && text.length > 1) text.removeSuffix("。") else text
     }
 

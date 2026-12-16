@@ -6,6 +6,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.app.Dialog
+import android.view.ContextThemeWrapper
+import android.widget.Toast
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -66,6 +69,7 @@ class FloatingVoiceService : Service() {
     private var state: State = State.Idle
     private var active = false
     private var pressedAt = 0L
+    private var quickWord: Dialog? = null
     private var firstFrameMs = -1L
     private var stoppedAt = 0L
     private var lastLatency: String? = null
@@ -86,6 +90,7 @@ class FloatingVoiceService : Service() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                quickWord?.dismiss()
                 clearPress()
                 cancel()
                 window.setVisible(false)
@@ -171,6 +176,7 @@ class FloatingVoiceService : Service() {
     }
 
     private fun shouldShow(): Boolean {
+        if (quickWord != null) return false
         val direct = HaasAccessibilityService.instance
         return showFloatingMic(
             inputOnly = showOnlyWhileTyping,
@@ -184,6 +190,7 @@ class FloatingVoiceService : Service() {
 
     private fun syncVisibility() {
         if (!active) return
+        if (quickWord != null && !isDictationUnlocked()) quickWord?.dismiss()
         if (!shouldShow()) {
             clearPress()
             if (state != State.Idle) {
@@ -330,10 +337,34 @@ class FloatingVoiceService : Service() {
         if (press.up(0, true) == MicPress.Action.DOCK) window.dock()
     }
 
+    private fun addWord() {
+        window.restoreDock()
+        val themed = ContextThemeWrapper(this, R.style.Theme_Haas)
+        val dialog = WordEditor(themed) {
+            Toast.makeText(this, "単語を登録しました", Toast.LENGTH_SHORT).show()
+        }.create(quick = true)
+        dialog.setOnDismissListener {
+            if (quickWord === dialog) {
+                quickWord = null
+                if (active) refresh()
+            }
+        }
+        try {
+            dialog.show()
+        } catch (_: WindowManager.BadTokenException) {
+            return notice("登録画面を開けません")
+        } catch (_: SecurityException) {
+            return notice("重ねて表示の許可を確認")
+        }
+        quickWord = dialog
+        pill.haptic()
+        syncVisibility()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun bindGesture() {
         val density = resources.displayMetrics.density
-        press = MicPress(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), density * 58)
+        press = MicPress(ViewConfiguration.get(this).scaledTouchSlop.toFloat(), density * 58, density)
         var downX = 0f
         var downY = 0f
         pill.primary.setOnClickListener { primaryAction() }
@@ -367,6 +398,9 @@ class FloatingVoiceService : Service() {
                     if (!press.tracking) return@setOnTouchListener false
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
+                    for (i in 0 until event.historySize) {
+                        press.trackDragSample(dx + event.getHistoricalX(i) - event.x, dy + event.getHistoricalY(i) - event.y)
+                    }
                     when (press.move(dx, dy)) {
                         MicPress.Action.DRAG -> {
                             button.removeCallbacks(hold)
@@ -390,6 +424,7 @@ class FloatingVoiceService : Service() {
             pill.primary.alpha = 1f
             when (press.up(elapsed, event.actionMasked != MotionEvent.ACTION_UP)) {
                 MicPress.Action.DOCK -> window.dock()
+                MicPress.Action.ADD_WORD -> if (canStartPress() && shouldShow()) addWord() else window.restoreDock()
                 MicPress.Action.HANDS_FREE -> if (canStartPress()) begin()
                 MicPress.Action.CANCEL -> if (state is State.Recording) cancel()
                 MicPress.Action.COMMIT -> if (state is State.Recording) session.finish()
@@ -432,6 +467,8 @@ class FloatingVoiceService : Service() {
     }
 
     override fun onDestroy() {
+        quickWord?.dismiss()
+        quickWord = null
         main.removeCallbacksAndMessages(null)
         if (::pill.isInitialized) pill.primary.removeCallbacks(hold)
         if (active) {

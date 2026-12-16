@@ -212,6 +212,11 @@ internal class FloatingWindow(private val context: Context, private val onKeyboa
         update()
     }
 
+    fun restoreDock() {
+        dragging = false
+        sync(editing, force = true)
+    }
+
     fun dock() {
         if (!dragging) return
         dragging = false

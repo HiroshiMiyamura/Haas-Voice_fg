@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private val modelChanged: () -> Unit = { refresh() }
     private val updateListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == AppUpdates.CHECKED) showUpdate()
+        if (key == VoiceText.WORDS) showWordCount()
     }
     private var requested: MicAction? = null
     private var hasDirect = false
@@ -159,6 +160,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         AppUpdates.preferences(this).registerOnSharedPreferenceChangeListener(updateListener)
+        voicePrefs.registerOnSharedPreferenceChangeListener(updateListener)
         FloatingVoiceService.onRunningChanged = ::refresh
         HaasAccessibilityService.listeners.add(connectionChanged)
         ModelSetup.shared.attach(modelChanged)
@@ -172,6 +174,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         AppUpdates.preferences(this).unregisterOnSharedPreferenceChangeListener(updateListener)
+        voicePrefs.unregisterOnSharedPreferenceChangeListener(updateListener)
         ModelSetup.shared.detach(modelChanged)
         HaasAccessibilityService.listeners.remove(connectionChanged)
         FloatingVoiceService.onRunningChanged = null
@@ -293,8 +296,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(getColor(if (hasDirect) R.color.haas_mint else R.color.haas_muted))
         }
         findViewById<TextView>(R.id.imeStatus).text = if (imeEnabled()) "切り替え" else "設定する"
-        val count = VoiceText.words(this).size
-        findViewById<TextView>(R.id.wordsStatus).text = if (count == 0) "追加" else "$count 件"
+        showWordCount()
         findViewById<TextView>(R.id.engineLabel).text = when {
             ready -> "Haas-ja   ·   日本語   ·   オフライン"
             modelBusy -> "認識モデルを準備中"
@@ -316,6 +318,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun importModel(uri: Uri?) {
         ModelSetup.shared.install(applicationContext, uri)
+    }
+
+    private fun showWordCount() {
+        val count = VoiceText.words(this).size
+        findViewById<TextView>(R.id.wordsStatus).text = if (count == 0) "専門辞書" else "個人 $count 件"
     }
 
     @SuppressLint("ClickableViewAccessibility")

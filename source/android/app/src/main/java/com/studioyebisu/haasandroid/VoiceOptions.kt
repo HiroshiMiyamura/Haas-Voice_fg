@@ -1,6 +1,10 @@
 package com.studioyebisu.haasandroid
 
 import android.text.InputFilter
+import android.content.Context
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.content.Intent
 import android.view.ViewGroup
 import android.widget.EditText
@@ -34,6 +38,7 @@ internal class VoiceOptions(private val owner: MainActivity, private val changed
             .setTitle("フロートマイクの使い方")
             .setMessage(
                 "入力欄をタップしてキーボードを開くと、ミント色の波形が現れます。波形をタップし、赤い点が明るくなったら話し、チェックで確定します。\n\n" +
+                    "波形をつかんですぐに円を描き、指を離すと単語を登録できます。右回りでも左回りでも使えます。\n\n" +
                     "「入力中だけ表示」では、キーボードを閉じると録音が取り消されます。波形が出ない場合は「常に表示」に切り替えられます。\n\n" +
                     "短い一言なら、長押しで赤い点が出てから話し、離して確定。上に滑らせて離すと取り消せます。\n\n" +
                     "波形をそのままドラッグすると、録音せずに移動できます。直接入力後は、矢印が出ている間に元に戻せます。\n\n" +
@@ -45,28 +50,36 @@ internal class VoiceOptions(private val owner: MainActivity, private val changed
 
     fun dictionary() {
         val words = VoiceText.words(owner)
-        if (words.isEmpty()) return edit(null)
         val entries = words.toSortedMap().entries.toList()
-        MaterialAlertDialogBuilder(owner)
-            .setTitle("単語登録")
-            .setItems(entries.map { it.key + "   →   " + it.value }.toTypedArray()) { _, i -> edit(entries[i].key) }
+        val builder = MaterialAlertDialogBuilder(owner)
+            .setTitle("個人の単語登録")
+            .setNeutralButton("専門辞書") { _, _ -> WordPackDialog(owner).show() }
             .setPositiveButton("追加") { _, _ -> edit(null) }
             .setNegativeButton("閉じる", null)
-            .show()
+        if (entries.isEmpty()) builder.setMessage("「追加」で自分の単語を登録できます。開発用語やAIモデル名の設定は「専門辞書」から開けます。")
+        else builder.setItems(entries.map { it.key + "   →   " + it.value }.toTypedArray()) { _, i -> edit(entries[i].key) }
+        builder.show()
     }
 
     private fun edit(previous: String?) {
-        val words = VoiceText.words(owner).toMutableMap()
+        WordEditor(owner, changed).create(previous).show()
+    }
+}
+
+internal class WordEditor(private val owner: Context, private val changed: () -> Unit) {
+    fun create(previous: String? = null, quick: Boolean = false): AlertDialog {
+        val words = VoiceText.words(owner)
         val section = LinearLayout(owner).apply {
             orientation = LinearLayout.VERTICAL
             val pad = (24 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad / 2, pad, 0)
         }
-        fun field(label: String, value: String?): EditText {
+        fun field(label: String, value: String?, action: Int): EditText {
             val field = EditText(owner).apply {
                 hint = label
                 setText(value)
                 setSingleLine(true)
+                imeOptions = action or EditorInfo.IME_FLAG_NO_EXTRACT_UI
                 filters = arrayOf(InputFilter.LengthFilter(80))
                 importantForAutofill = EditText.IMPORTANT_FOR_AUTOFILL_NO
                 isSaveEnabled = false
@@ -74,42 +87,75 @@ internal class VoiceOptions(private val owner: MainActivity, private val changed
             section.addView(field, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             return field
         }
-        val source = field("認識された文字（例 えびす）", previous)
-        val replacement = field("入力したい表記（例 ヱビス）", previous?.let(words::get))
+        val source = field("認識された文字（例 えびす）", previous, EditorInfo.IME_ACTION_NEXT)
+        val replacement = field("入力したい表記（例 ヱビス）", previous?.let(words::get), EditorInfo.IME_ACTION_DONE)
         val builder = MaterialAlertDialogBuilder(owner)
             .setTitle(if (previous == null) "単語を追加" else "単語を編集")
-            .setMessage("認識した文字を、登録した表記に置き換えます。")
             .setView(section)
             .setNegativeButton("キャンセル", null)
             .setPositiveButton("保存", null)
+        if (!quick) builder.setMessage("認識した文字を、登録した表記に置き換えます。")
         if (previous != null) builder.setNeutralButton("削除") { _, _ ->
             MaterialAlertDialogBuilder(owner)
                 .setTitle("この単語を削除しますか？")
                 .setMessage(previous + "   →   " + words[previous])
                 .setNegativeButton("キャンセル", null)
                 .setPositiveButton("削除") { _, _ ->
-                    words.remove(previous)
-                    VoiceText.saveWords(owner, words)
+                    VoiceText.saveWords(owner, VoiceText.words(owner) - previous)
                     changed()
                 }.show()
         }
-        val dialog = builder.show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        val dialog = builder.create()
+        fun save() {
+            if (quick && !owner.isDictationUnlocked()) return dialog.dismiss()
+            val current = VoiceText.words(owner).toMutableMap()
             val from = source.text.toString().trim()
             val to = replacement.text.toString().trim()
-            when {
-                from.isEmpty() -> source.error = "置き換える文字を入力してください"
-                to.isEmpty() -> replacement.error = "表記を入力してください"
-                from != previous && words.containsKey(from) -> source.error = "すでに登録されています"
-                from == to -> replacement.error = "違う表記を入力してください"
+            val (field, message) = when {
+                from.isEmpty() -> source to "置き換える文字を入力してください"
+                to.isEmpty() -> replacement to "表記を入力してください"
+                from != previous && current.containsKey(from) -> source to "すでに登録されています"
+                from == to -> replacement to "違う表記を入力してください"
                 else -> {
-                    if (previous != null) words.remove(previous)
-                    words[from] = to
-                    VoiceText.saveWords(owner, words)
+                    if (previous != null) current.remove(previous)
+                    current[from] = to
+                    VoiceText.saveWords(owner, current)
                     changed()
                     dialog.dismiss()
+                    return
+                }
+            }
+            field.requestFocus()
+            field.error = message
+        }
+        source.setOnEditorActionListener { _, action, _ ->
+            action == EditorInfo.IME_ACTION_NEXT && replacement.requestFocus()
+        }
+        replacement.setOnEditorActionListener { _, action, _ ->
+            if (action != EditorInfo.IME_ACTION_DONE) false else {
+                save()
+                true
+            }
+        }
+        if (quick) dialog.window?.apply {
+            setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        }
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { save() }
+            if (quick) {
+                val metrics = owner.resources.displayMetrics
+                dialog.window?.setLayout(minOf(metrics.widthPixels, (380 * metrics.density).toInt()),
+                    ViewGroup.LayoutParams.WRAP_CONTENT)
+                source.requestFocus()
+                source.post {
+                    if (source.isAttachedToWindow) owner.getSystemService(InputMethodManager::class.java)
+                        .showSoftInput(source, InputMethodManager.SHOW_IMPLICIT)
                 }
             }
         }
+        return dialog
     }
 }

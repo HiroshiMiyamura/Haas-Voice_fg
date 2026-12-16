@@ -1,6 +1,11 @@
 Haas Voice for Android
 © 2026 Studio Yebisu
 
+任意でダウンロードできる追加辞書
+Copyright 2026 jiiiko000
+https://github.com/jiiiko000/google-ime-dict/tree/ca17b71ee0973cd2915e1c573d12e913bad7ee9c
+Apache License 2.0（同梱の Apache-2.0.txt 参照）。取得した辞書は端末内で技術用語を抽出し、読みをカタカナに変換して使用します。各社の商標はそれぞれの権利者に帰属します。
+
 アプリのライセンス
 Haas Voice for Android と Rust 推論エンジンは Apache License 2.0 で公開しています。概要は Terms.txt、ライセンス全文は Apache-2.0.txt をご覧ください。
 

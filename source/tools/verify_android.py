@@ -10,11 +10,21 @@ import zipfile
 from pathlib import Path
 
 ANDROID = Path(__file__).resolve().parents[1] / "android"
+DICTIONARIES = {"assets/dictionaries/ai.tsv", "assets/dictionaries/engineering.tsv"}
 
 
 def check(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def verify_dictionaries(archive):
+    packaged = [name for name in archive.namelist() if name.startswith("assets/dictionaries/")]
+    check(sorted(packaged) == sorted(DICTIONARIES), "unexpected or missing APK dictionaries")
+    for asset in packaged:
+        source = ANDROID / "app/src/main" / asset
+        check(source.is_file() and source.stat().st_size > 0 and archive.read(asset) == source.read_bytes(),
+              f"stale or missing dictionary: {asset}")
 
 
 def sdk_tool(name):
@@ -148,6 +158,7 @@ def verify(variant):
                 if path.is_file():
                     check(path.read_bytes() == archive.read("assets/" + path.name), f"stale sound {path.name}")
         else:
+            verify_dictionaries(archive)
             for license_name in ("Terms.txt", "model.txt", "android.txt", "rust.txt", "Apache-2.0.txt"):
                 source_notice = ANDROID.parent / "notices" / license_name
                 asset = "assets/" + license_name
