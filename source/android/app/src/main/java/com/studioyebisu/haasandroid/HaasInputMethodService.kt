@@ -97,6 +97,7 @@ class HaasInputMethodService : InputMethodService() {
     private val session by lazy(LazyThreadSafetyMode.NONE) {
         DictationSession(
             this,
+            currentInputEditorInfo?.inputType ?: 0,
             onReady = {
                 if (voicePrefs.getBoolean(VoiceText.HAPTICS, true)) {
                     inputView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -420,7 +421,7 @@ class HaasInputMethodService : InputMethodService() {
             Log.d("HaasDiag", "startDictation: state.startDictation returned null — sameEditor=${sameEditor(target.editor)} isCurrent=${state.isCurrent(target, sameEditor(target.editor), isInputViewShown)}")
             return
         }
-        Log.d("HaasDiag", "startDictation: session.start() returned ${session.start()}")
+            Log.d("HaasDiag", "startDictation: session.start() returned ${session.start()}")
         render()
 
         clearPendingAnchor()

@@ -28,6 +28,9 @@ internal fun Context.isInteractive(): Boolean =
 internal fun Context.keyguardLocked(): Boolean =
     getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
 
+internal fun Context.isVirtualDisplayEnvironment(): Boolean =
+    currentInputConnection == null && (currentInputEditorInfo?.inputType == 0 || !isInteractive())
+
 internal interface DictationMain {
     fun post(task: Runnable, delayMs: Long = 0)
     fun remove(task: Runnable)
@@ -64,6 +67,28 @@ internal class DictationSession(
         HandlerMain(), captureThread, microphone(context.applicationContext), EngineInference(context.applicationContext),
         onLevel, onProcessing, onResult, onError, onReady, context.applicationContext::isDictationUnlocked,
     )
+
+    constructor(
+        context: Context,
+        inputType: Int,
+        onLevel: (Float, Float) -> Unit,
+        onProcessing: () -> Unit,
+        onResult: (String) -> Unit,
+        onError: (String) -> Unit,
+        onReady: () -> Unit = {},
+    ) : this(
+        lazy(LazyThreadSafetyMode.NONE) { context.applicationContext },
+        HandlerMain(), captureThread, microphone(context.applicationContext), EngineInference(context.applicationContext),
+        onLevel, onProcessing, onResult, onError, onReady, context.applicationContext.isDictationUnlockedWithRelaxation(inputType),
+    )
+
+    private fun Context.isDictationUnlockedWithRelaxation(inputType: Int): Boolean {
+        if (!isVirtualDisplayEnvironment()) {
+            return isDictationUnlocked()
+        }
+        Log.d(TAG, "start: deviceUnlocked (relaxed) inputType=$inputType isInteractive=${isInteractive()} keyguardLocked=${keyguardLocked()}")
+        return true
+    }
 
     private data class Meter(val level: Float, val seconds: Float)
 
