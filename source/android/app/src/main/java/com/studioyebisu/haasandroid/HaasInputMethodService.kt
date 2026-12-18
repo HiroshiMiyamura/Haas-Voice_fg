@@ -38,6 +38,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class HaasInputMethodService : InputMethodService() {
     companion object {
+        const val ACTION_TOGGLE_DICTATION = "com.studioyebisu.haasandroid.TOGGLE_DICTATION"
         internal var visible = false
             private set(value) {
                 if (field == value) return
@@ -76,6 +77,19 @@ class HaasInputMethodService : InputMethodService() {
             }
         }
     }
+    private val dictationToggleReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != HaasInputMethodService.ACTION_TOGGLE_DICTATION) return
+            if (!canInteract()) return
+            if (state.active == null) {
+                startDictation()
+            } else {
+                session.finish()
+            }
+        }
+    }
+    private var dictationToggleReceiverRegistered = false
+
     private val session by lazy(LazyThreadSafetyMode.NONE) {
         DictationSession(
             this,
@@ -121,6 +135,13 @@ class HaasInputMethodService : InputMethodService() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         screenReceiverRegistered = true
+        ContextCompat.registerReceiver(
+            this,
+            dictationToggleReceiver,
+            IntentFilter(HaasInputMethodService.ACTION_TOGGLE_DICTATION),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        dictationToggleReceiverRegistered = true
     }
 
     @SuppressLint("InflateParams")
@@ -292,6 +313,10 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        if (dictationToggleReceiverRegistered) {
+            dictationToggleReceiverRegistered = false
+            unregisterReceiver(dictationToggleReceiver)
+        }
         if (screenReceiverRegistered) {
             screenReceiverRegistered = false
             unregisterReceiver(screenReceiver)
