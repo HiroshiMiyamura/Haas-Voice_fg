@@ -24,12 +24,23 @@ jobs:
           java-version: "17"
           distribution: temurin
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          sdkVersion: 35
-          buildToolsVersion: 35.0.1
-          ndkVersion: 27.3.13750724
+      - name: Setup Android SDK command-line tools
+        run: |
+          sdk_dir=$ANDROID_HOME
+          if [ -z "$sdk_dir" ]; then
+            sdk_dir=/usr/local/lib/android/sdk
+            echo "ANDROID_HOME=$sdk_dir" >> "$GITHUB_ENV"
+          fi
+          tools_dir="$sdk_dir/cmdline-tools"
+          mkdir -p "$tools_dir"
+          cd /tmp
+          curl -o cmdline-tools.zip -L "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          unzip -q cmdline-tools.zip -d "$tools_dir"
+          mv "$tools_dir/cmdline-tools" "$tools_dir/latest"
+          rm cmdline-tools.zip
+
+      - name: Install SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.1" "ndk;27.3.13750724"
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
