@@ -58,10 +58,6 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Generate Gradle wrapper
-        working-directory: source/android
-        run: gradle wrapper --gradle-version 8.11.1 --no-daemon
-
       - name: Build native library and test
         working-directory: source
         run: |
