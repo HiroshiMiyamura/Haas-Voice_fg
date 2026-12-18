@@ -6,6 +6,159 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DirectEditorTest {
+    private val appPackage = "com.studioyebisu.haasandroid"
+    private val trialPackage = "com.studioyebisu.haasandroid.trial"
+    private val serviceClass = "com.studioyebisu.haasandroid.HaasAccessibilityService"
+
+    @Test fun systemPermissionAndLegacyToggleCannotReplaceDisclosureConsent() {
+        assertFalse(directAllowed(consent = false, enabled = true))
+        assertFalse(directAllowed(consent = false, enabled = false))
+        assertFalse(directAllowed(consent = true, enabled = false))
+        assertTrue(directAllowed(consent = true, enabled = true))
+    }
+
+    @Test fun enabledServicesListMatchesOnlyThisPackageAndService() {
+        assertFalse(isAccessibilityServiceListed(null, appPackage, serviceClass))
+        assertFalse(isAccessibilityServiceListed("", appPackage, serviceClass))
+        assertFalse(isAccessibilityServiceListed("malformed:com.other.app", appPackage, serviceClass))
+        assertFalse(
+            isAccessibilityServiceListed(
+                "com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService",
+                appPackage,
+                serviceClass,
+            ),
+        )
+        assertTrue(
+            isAccessibilityServiceListed(
+                "com.other/com.other.Svc:$appPackage/$serviceClass",
+                appPackage,
+                serviceClass,
+            ),
+        )
+        assertTrue(
+            isAccessibilityServiceListed(
+                "$appPackage/.HaasAccessibilityService",
+                appPackage,
+                serviceClass,
+            ),
+        )
+        val trialOnly = "$trialPackage/$serviceClass"
+        assertTrue(isAccessibilityServiceListed(trialOnly, trialPackage, serviceClass))
+        assertFalse(isAccessibilityServiceListed(trialOnly, appPackage, serviceClass))
+        assertFalse(isAccessibilityServiceListed("$appPackage/.HaasAccessibilityService", trialPackage, serviceClass))
+    }
+
+    @Test fun inAppPausePreservesOsPermissionSignalWhileOsOffClearsIt() {
+        val off = directAccessMode(serviceConnected = false, settingEnabled = false, consent = true, inAppEnabled = true)
+        assertEquals(DirectAccessMode.OS_OFF, off)
+        assertFalse(off.osPermissionEnabled)
+        assertFalse(off.switchChecked)
+        assertFalse(off.canDisableInApp)
+
+        val paused = directAccessMode(serviceConnected = true, settingEnabled = true, consent = true, inAppEnabled = false)
+        assertEquals(DirectAccessMode.PAUSED_OS_ON, paused)
+        assertTrue(paused.osPermissionEnabled)
+        assertFalse(paused.switchChecked)
+        assertTrue(paused.canDisableInApp)
+        assertNotEquals(off.statusText(floatRunning = true), paused.statusText(floatRunning = true))
+        assertTrue(paused.statusText(floatRunning = false).contains("OSのユーザー補助はオンのまま"))
+        assertTrue(off.statusText(floatRunning = false).contains("ユーザー補助オフ"))
+        assertNotEquals(off.heroHint(), paused.heroHint())
+
+        val needsConsent = directAccessMode(serviceConnected = true, settingEnabled = false, consent = false, inAppEnabled = true)
+        assertEquals(DirectAccessMode.NEEDS_CONSENT_OS_ON, needsConsent)
+        assertTrue(needsConsent.osPermissionEnabled)
+        assertFalse(needsConsent.switchChecked)
+        assertTrue(needsConsent.canDisableInApp)
+
+        val unbound = directAccessMode(serviceConnected = false, settingEnabled = true, consent = true, inAppEnabled = true)
+        assertEquals(DirectAccessMode.UNBOUND_OS_ON, unbound)
+        assertTrue(unbound.osPermissionEnabled)
+        assertFalse(unbound.switchChecked)
+        assertFalse(unbound.canDisableInApp)
+
+        val active = directAccessMode(serviceConnected = true, settingEnabled = true, consent = true, inAppEnabled = true)
+        assertEquals(DirectAccessMode.ACTIVE, active)
+        assertTrue(active.osPermissionEnabled)
+        assertTrue(active.switchChecked)
+        assertTrue(active.canDisableInApp)
+        assertNull(active.heroHint())
+    }
+
+    @Test fun disableActionPrefersSelfDisableAndFallsBackToHaasSettings() {
+        var calls = 0
+        assertEquals(
+            DirectDisableAction.ALREADY_OFF,
+            resolveDisableAction(DirectAccessMode.OS_OFF) { calls++; true },
+        )
+        assertEquals(0, calls)
+
+        for (mode in listOf(DirectAccessMode.ACTIVE, DirectAccessMode.PAUSED_OS_ON, DirectAccessMode.NEEDS_CONSENT_OS_ON)) {
+            assertEquals(DirectDisableAction.DISABLE_SELF, resolveDisableAction(mode) { calls++; true })
+            assertEquals(DirectDisableAction.OPEN_HAAS_SETTINGS, resolveDisableAction(mode) { calls++; false })
+        }
+        assertEquals(6, calls)
+
+        assertEquals(
+            DirectDisableAction.OPEN_HAAS_SETTINGS,
+            resolveDisableAction(DirectAccessMode.UNBOUND_OS_ON) { calls++; true },
+        )
+        assertEquals(6, calls)
+    }
+
+    @Test fun directAndImeDialogsOfferHaasOnlyDisableImeFallbackAndMakeNoPlayGuarantee() {
+        val offSpec = directDialogSpec(DirectAccessMode.OS_OFF)
+        assertEquals(DirectDialogAction.CONSENT_AND_ENABLE, offSpec.positive.action)
+        assertEquals(DirectDialogAction.OPEN_APP_DETAILS, offSpec.neutral.action)
+        assertEquals(DirectDialogAction.DECLINE_CONSENT, offSpec.negative.action)
+
+        val consentSpec = directDialogSpec(DirectAccessMode.NEEDS_CONSENT_OS_ON)
+        assertEquals(DirectDialogAction.CONSENT_AND_ENABLE, consentSpec.positive.action)
+        assertEquals(DirectDialogAction.DISABLE_HAAS_ACCESSIBILITY, consentSpec.neutral.action)
+        assertEquals(DirectDialogAction.DECLINE_CONSENT, consentSpec.negative.action)
+
+        for (mode in listOf(DirectAccessMode.ACTIVE, DirectAccessMode.PAUSED_OS_ON, DirectAccessMode.UNBOUND_OS_ON)) {
+            val spec = directDialogSpec(mode)
+            assertEquals(DirectDialogAction.DISABLE_HAAS_ACCESSIBILITY, spec.positive.action)
+            assertEquals(DirectDialogAction.OPEN_HAAS_OS_SETTINGS, spec.neutral.action)
+            assertEquals(DirectDialogAction.CLOSE, spec.negative.action)
+        }
+
+        for (mode in DirectAccessMode.entries) {
+            val message = directDialogSpec(mode).message
+            assertTrue(message.contains("音声キーボード"))
+            assertTrue(message.contains("配布元にかかわらず"))
+            assertFalse(message.contains("Play版なら使え"))
+            assertFalse(message.contains("Google Playから入れれば解消"))
+        }
+
+        val imeDisabled = imeGuideDialogSpec(imeEnabled = false)
+        assertEquals(ImeDialogAction.OPEN_IME_SETTINGS, imeDisabled.positive.action)
+        assertNull(imeDisabled.neutral)
+        assertEquals(ImeDialogAction.CLOSE, imeDisabled.negative.action)
+        assertTrue(imeDisabled.message.contains("ユーザー補助をオフにしたまま"))
+
+        val imeReady = imeGuideDialogSpec(imeEnabled = true)
+        assertEquals(ImeDialogAction.SHOW_IME_PICKER, imeReady.positive.action)
+        assertEquals(ImeDialogAction.OPEN_IME_SETTINGS, imeReady.neutral?.action)
+        assertEquals(ImeDialogAction.CLOSE, imeReady.negative.action)
+    }
+
+    @Test fun copyOnlyDropsOldTargetAndBlocksPasswords() {
+        val field = editor(0)
+        val old = field.stamp
+        field.copyOnly(normal, 0)
+        assertNotEquals(old, field.stamp)
+        field.selection(0, 0, -1, -1)
+        assertFalse(field.editing)
+        assertFalse(field.restricted)
+        assertFalse(field.canRead())
+        assertNull(field.snapshot("memo", 0, 0, 0))
+        field.copyOnly(normal or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0)
+        assertTrue(field.restricted)
+        assertFalse(field.canRead())
+    }
+
     private val normal = InputType.TYPE_CLASS_TEXT
     private fun editor(start: Int, end: Int = start) = DirectEditor().apply {
         focus("memo.app", normal, 0, start, end)

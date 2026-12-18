@@ -16,7 +16,9 @@
     <string name="hero_desc">長押しなら、離すだけで入力</string>
     <string name="prefs">入力設定</string>
     <string name="home_a11ySettingsBtn">直接入力</string>
-    <string name="home_directHelp">ユーザー補助の設定・許可できないとき</string>
+    <string name="home_directHelp">ユーザー補助の設定・制限されるアプリとの併用</string>
     <string name="home_imePickerBtn">音声キーボード</string>
+    <string name="home_imeSubtitle">ユーザー補助不要 · 左キーで元のキーボードへ</string>
     <string name="home_wordsBtn">単語登録</string>
+    <string name="home_modelBtn">認識モデル</string>
 </resources>

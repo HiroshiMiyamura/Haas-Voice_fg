@@ -10,7 +10,6 @@ import java.util.Locale
 
 internal object ModelPolicy {
     const val MAX_REDIRECTS = 5
-    val modelUri: URI = URI(HaasEngine.MODEL_URL)
 
     private const val HEX = "0123456789abcdef"
     private const val BUFFER_BYTES = 64 * 1024
@@ -26,8 +25,8 @@ internal object ModelPolicy {
     )
 
     fun isAllowedInitialUri(uri: URI): Boolean {
-        if (!hasTrustedHttpsAuthority(uri, expectedHost = "huggingface.co")) return false
-        return uri.rawPath == modelUri.rawPath && uri.rawQuery == null
+        if (!hasTrustedHttpsAuthority(uri, expectedHost = "huggingface.co") || uri.rawQuery != null) return false
+        return ModelVariant.downloads.any { it.downloadUri?.rawPath == uri.rawPath }
     }
 
     fun isAllowedRedirectUri(uri: URI): Boolean {
@@ -52,11 +51,7 @@ internal object ModelPolicy {
         return value.isNotEmpty() && !value.contains("..") && contentAuthority.matches(value)
     }
 
-    fun isManagedModelFile(
-        filesDir: File,
-        candidate: File,
-        expectedFilename: String = HaasEngine.MODEL_FILENAME,
-    ): Boolean {
+    fun isManagedModelFile(filesDir: File, candidate: File, expectedFilename: String): Boolean {
         return try {
             if (!filesDir.isDirectory || Files.isSymbolicLink(filesDir.toPath())) return false
             val candidatePath = candidate.toPath()
@@ -72,11 +67,7 @@ internal object ModelPolicy {
         }
     }
 
-    fun findManagedModelFile(
-        filesDir: File,
-        expectedFilename: String = HaasEngine.MODEL_FILENAME,
-        expectedBytes: Long = HaasEngine.EXPECTED_BYTES,
-    ): File? {
+    fun findManagedModelFile(filesDir: File, expectedFilename: String, expectedBytes: Long): File? {
         if (expectedBytes <= 0L) return null
         val candidate = File(filesDir, expectedFilename)
         if (!isManagedModelFile(filesDir, candidate, expectedFilename)) return null
@@ -91,9 +82,9 @@ internal object ModelPolicy {
     fun verifyManagedModelFile(
         filesDir: File,
         candidate: File,
-        expectedFilename: String = HaasEngine.MODEL_FILENAME,
-        expectedBytes: Long = HaasEngine.EXPECTED_BYTES,
-        expectedSha256: String = HaasEngine.EXPECTED_SHA256,
+        expectedFilename: String,
+        expectedBytes: Long,
+        expectedSha256: String,
     ): File? {
         if (expectedBytes <= 0L || !sha256Pattern.matches(expectedSha256)) return null
         if (!isManagedModelFile(filesDir, candidate, expectedFilename)) return null

@@ -73,6 +73,12 @@
             android:padding="16dp"
             android:visibility="gone">
             <TextView android:id="@+id/modelStatus" style="@style/VoiceBody" />
+            <RadioGroup
+                android:id="@+id/modelChoices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="vertical" />
             <ProgressBar
                 android:id="@+id/modelProgress"
                 style="?android:attr/progressBarStyleHorizontal"
@@ -255,7 +261,7 @@
                 android:paddingVertical="8dp" android:background="?attr/selectableItemBackground"
                 android:clickable="true" android:focusable="true"
                 android:textColor="@color/haas_mint" android:text="@string/home_directHelp" />
-            <View android:layout_width="match_parent" android:layout_height="1dp"
+            <View android:id="@+id/directDivider" android:layout_width="match_parent" android:layout_height="1dp"
                 android:layout_marginStart="54dp" android:layout_marginEnd="16dp" android:background="#303238" />
 
             <LinearLayout
@@ -271,8 +277,14 @@
                 android:gravity="center_vertical">
                 <ImageView android:layout_width="22dp" android:layout_height="22dp"
                     android:importantForAccessibility="no" android:src="@drawable/ic_keyboard" />
-                <TextView style="@style/VoiceBody" android:layout_width="0dp" android:layout_weight="1"
-                    android:layout_marginStart="14dp" android:text="@string/home_imePickerBtn" />
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:orientation="vertical"
+                    android:layout_marginStart="14dp" android:layout_marginEnd="4dp">
+                    <TextView style="@style/VoiceBody" android:text="@string/home_imePickerBtn" />
+                    <TextView android:id="@+id/imeSubtitle" style="@style/VoiceHint"
+                        android:layout_width="match_parent" android:layout_marginTop="3dp"
+                        android:text="@string/home_imeSubtitle" />
+                </LinearLayout>
                 <TextView android:id="@+id/imeStatus" style="@style/VoiceHint" android:layout_marginHorizontal="8dp" />
                 <ImageView android:layout_width="16dp" android:layout_height="16dp"
                     android:importantForAccessibility="no" android:alpha="0.5" android:src="@drawable/ic_chevron" />
@@ -311,6 +323,26 @@
                 <TextView style="@style/VoiceBody" android:layout_width="0dp" android:layout_weight="1"
                     android:layout_marginStart="14dp" android:text="@string/pack_download" />
                 <TextView android:id="@+id/packCount" style="@style/VoiceHint" android:layout_marginHorizontal="8dp" />
+                <ImageView android:layout_width="16dp" android:layout_height="16dp"
+                    android:importantForAccessibility="no" android:alpha="0.5" android:src="@drawable/ic_chevron" />
+            </LinearLayout>
+            <View android:layout_width="match_parent" android:layout_height="1dp"
+                android:layout_marginStart="54dp" android:layout_marginEnd="16dp" android:background="#303238" />
+            <LinearLayout android:id="@+id/modelRow"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp"
+                android:background="?attr/selectableItemBackground" android:paddingHorizontal="16dp"
+                android:paddingVertical="9dp" android:orientation="horizontal" android:focusable="true"
+                android:gravity="center_vertical">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                    android:importantForAccessibility="no" android:src="@drawable/ic_signal" />
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:orientation="vertical"
+                    android:layout_marginStart="14dp" android:layout_marginEnd="4dp">
+                    <TextView style="@style/VoiceBody" android:text="@string/home_modelBtn" />
+                    <TextView android:id="@+id/modelSubtitle" style="@style/VoiceHint"
+                        android:layout_width="match_parent" android:layout_marginTop="3dp" />
+                </LinearLayout>
+                <TextView android:id="@+id/modelRowStatus" style="@style/VoiceHint" android:layout_marginHorizontal="8dp" />
                 <ImageView android:layout_width="16dp" android:layout_height="16dp"
                     android:importantForAccessibility="no" android:alpha="0.5" android:src="@drawable/ic_chevron" />
             </LinearLayout>

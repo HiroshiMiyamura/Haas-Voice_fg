@@ -21,8 +21,10 @@ class VoiceWaveView @JvmOverloads constructor(
     private val bars = FloatArray(96)
     private val peaks = FloatArray(bars.size)
     private var count = 15
+    private var baseColor = pen.color
 
     fun setBarColor(color: Int) {
+        baseColor = color
         pen.color = color
         invalidate()
     }
@@ -45,6 +47,10 @@ class VoiceWaveView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (BuildConfig.PLAY_STORE) {
+            pen.color = if (context.voicePrefs.getBoolean("supporter_theme_enabled", false))
+                0xFFFFCF70.toInt() else baseColor
+        }
         val step = (width - paddingLeft - paddingRight).toFloat() / count
         val center = (height + paddingTop - paddingBottom) * .5f
         pen.strokeWidth = min(step * .56f, resources.displayMetrics.density * 3)

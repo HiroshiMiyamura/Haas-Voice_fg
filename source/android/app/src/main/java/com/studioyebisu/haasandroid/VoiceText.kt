@@ -10,12 +10,19 @@ import org.json.JSONObject
 internal val Context.voicePrefs: SharedPreferences
     get() = getSharedPreferences("voice", Context.MODE_PRIVATE)
 
+internal fun directAllowed(consent: Boolean, enabled: Boolean) = consent && enabled
+
+internal val Context.directAllowed: Boolean
+    get() = directAllowed(voicePrefs.getBoolean(VoiceText.DIRECT_CONSENT, false),
+        voicePrefs.getBoolean(VoiceText.DIRECT_INPUT, false))
+
 internal val Context.showOnlyWhileTyping: Boolean
     get() = voicePrefs.getBoolean(VoiceText.INPUT_ONLY, true)
 
 internal object VoiceText {
     const val INPUT_ONLY = "inputOnly"
     const val DIRECT_INPUT = "directInput"
+    const val DIRECT_CONSENT = "directConsentV1"
     const val HAPTICS = "haptics"
     const val DROP_PERIOD = "dropPeriod"
     const val WORDS = "words"

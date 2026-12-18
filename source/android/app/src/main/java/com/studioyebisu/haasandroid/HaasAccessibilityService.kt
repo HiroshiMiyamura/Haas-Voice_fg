@@ -17,6 +17,17 @@ class HaasAccessibilityService : AccessibilityService() {
             private set
         internal val listeners = mutableSetOf<() -> Unit>()
         private val reading = Executors.newSingleThreadExecutor { Thread(it, "HaasFieldCheck") }
+
+        internal fun disableForUser(): Boolean {
+            val service = instance ?: return false
+            service.editor.clear()
+            return try {
+                service.disableSelf()
+                true
+            } catch (_: RuntimeException) {
+                false
+            }
+        }
     }
 
     internal class Target(val owner: HaasAccessibilityService, val stamp: DirectEditor.Stamp) {
@@ -45,7 +56,13 @@ class HaasAccessibilityService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val editor = DirectEditor()
     private var readingField = false
-    internal fun owns(stamp: DirectEditor.Stamp) = instance === this && editor.stamp == stamp
+    private val accessChanged = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (!directAllowed && (key == null || key == VoiceText.DIRECT_INPUT || key == VoiceText.DIRECT_CONSENT)) {
+            editor.clear()
+            refresh()
+        }
+    }
+    internal fun owns(stamp: DirectEditor.Stamp) = directAllowed && instance === this && editor.stamp == stamp
     internal val editing get() = editor.editing
     internal val restricted get() = editor.restricted
 
@@ -54,6 +71,7 @@ class HaasAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        voicePrefs.registerOnSharedPreferenceChangeListener(accessChanged)
         refresh()
     }
 
@@ -63,6 +81,12 @@ class HaasAccessibilityService : AccessibilityService() {
     override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
         override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
             super.onStartInput(attribute, restarting)
+            if (!voicePrefs.getBoolean(VoiceText.DIRECT_CONSENT, false)) return
+            if (!directAllowed) {
+                editor.copyOnly(attribute.inputType, attribute.imeOptions)
+                refresh()
+                return
+            }
             editor.focus(attribute.packageName, attribute.inputType, attribute.imeOptions,
                 attribute.initialSelStart, attribute.initialSelEnd)
             refresh()
@@ -79,7 +103,7 @@ class HaasAccessibilityService : AccessibilityService() {
             candidatesStart: Int, candidatesEnd: Int,
         ) {
             super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-            editor.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+            if (directAllowed) editor.selection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         }
     }
 
@@ -89,6 +113,7 @@ class HaasAccessibilityService : AccessibilityService() {
     }
 
     private fun disconnect() {
+        voicePrefs.unregisterOnSharedPreferenceChangeListener(accessChanged)
         editor.clear()
         if (instance === this) {
             instance = null
@@ -106,7 +131,7 @@ class HaasAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun unlocked() = instance === this && FloatingVoiceService.isRunning &&
+    private fun unlocked() = directAllowed && instance === this && FloatingVoiceService.isRunning &&
         isDictationUnlocked() && !HaasInputMethodService.visible
 
     @RequiresApi(33)
@@ -134,7 +159,7 @@ class HaasAccessibilityService : AccessibilityService() {
         readingField = true
         reading.execute {
             val part = try {
-                input.getSurroundingText(length, length, 0)
+                if (directAllowed) input.getSurroundingText(length, length, 0) else null
             } catch (_: RuntimeException) {
                 null
             }

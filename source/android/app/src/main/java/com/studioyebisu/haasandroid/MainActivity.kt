@@ -4,16 +4,24 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +34,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.snackbar.Snackbar
 import java.util.Locale
 
@@ -47,12 +56,15 @@ class MainActivity : AppCompatActivity() {
         if (key == VoiceText.WORDS || key?.startsWith("pack.") == true) showWordCount()
     }
     private var requested: MicAction? = null
-    private var hasDirect = false
+    private var serviceConnected = false
     private var syncingDirect = false
     private var lastSecond = -1
     private var disabledMic = false
     private val connectionChanged: () -> Unit = {
-        if ((HaasAccessibilityService.instance != null) != hasDirect) refresh()
+        if ((HaasAccessibilityService.instance != null) != serviceConnected) refresh()
+    }
+    private val accessibilityObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = refresh()
     }
 
     private val pickFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -84,7 +96,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
-        AppUpdates.initialize(applicationContext)
+        AppUpdates.initialize(this)
+        if (BuildConfig.PLAY_STORE) {
+            findViewById<TextView>(R.id.openUpdates).apply {
+                text = "更新・応援"
+                contentDescription = "Google Play の更新・応援テーマ・プライバシー"
+            }
+        }
         val openUpdates = View.OnClickListener {
             startActivity(Intent(this, UpdateActivity::class.java))
         }
@@ -122,8 +140,10 @@ class MainActivity : AppCompatActivity() {
             onResult = ::finishMemo,
             onError = { renderMemo(Memo.IDLE, it) },
         )
-        findViewById<View>(R.id.downloadBtn).setOnClickListener { importModel(null) }
-        findViewById<View>(R.id.pickFileBtn).setOnClickListener { pickFile.launch(arrayOf("*/*")) }
+        bindModelChoices()
+        findViewById<View>(R.id.downloadBtn).setOnClickListener { useChosenModel() }
+        findViewById<View>(R.id.pickFileBtn).setOnClickListener { pickModelFile() }
+        findViewById<View>(R.id.modelRow).setOnClickListener { ModelDialog(this, ::pickModelFile).show() }
         toggle.isSaveEnabled = false
         toggle.setOnCheckedChangeListener { _, enabled ->
             if (enabled == FloatingVoiceService.isRunning) return@setOnCheckedChangeListener
@@ -138,22 +158,31 @@ class MainActivity : AppCompatActivity() {
         val direct = findViewById<MaterialSwitch>(R.id.directToggle)
         direct.setOnCheckedChangeListener { _, enabled ->
             if (syncingDirect) return@setOnCheckedChangeListener
+            val mode = currentDirectMode()
+            if (enabled && (!serviceConnected || !voicePrefs.getBoolean(VoiceText.DIRECT_CONSENT, false))) {
+                refresh()
+                showDirectSettings()
+                return@setOnCheckedChangeListener
+            }
             voicePrefs.edit().putBoolean(VoiceText.DIRECT_INPUT, enabled).apply()
             refresh()
-            if (enabled && !hasDirect) openDirectSettings()
+            if (!enabled && mode.osPermissionEnabled) {
+                Snackbar.make(editor, "アプリ内のみオフです。決済アプリ等で使うにはOSのユーザー補助も無効化します", Snackbar.LENGTH_LONG)
+                    .setAction("Haasを無効化") { disableHaasAccessibility() }
+                    .show()
+            }
         }
+        val supportsDirect = Build.VERSION.SDK_INT >= 33
         findViewById<View>(R.id.a11ySettingsBtn).apply {
-            isVisible = Build.VERSION.SDK_INT >= 33
+            isVisible = supportsDirect
             setOnClickListener { direct.performClick() }
         }
         findViewById<View>(R.id.directHelp).apply {
-            isVisible = Build.VERSION.SDK_INT >= 33
+            isVisible = supportsDirect
             setOnClickListener { showDirectSettings() }
         }
-        findViewById<View>(R.id.imePickerBtn).setOnClickListener {
-            if (imeEnabled()) getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-            else startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
-        }
+        findViewById<View>(R.id.directDivider).isVisible = supportsDirect
+        findViewById<View>(R.id.imePickerBtn).setOnClickListener { showImeGuide() }
         findViewById<View>(R.id.wordsBtn).setOnClickListener { VoiceOptions(this, ::refresh).dictionary() }
         findViewById<View>(R.id.options).setOnClickListener { VoiceOptions(this, ::refresh).show() }
         findViewById<View>(R.id.cancelBtn).setOnClickListener { cancelMemo() }
@@ -176,6 +205,11 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         AppUpdates.preferences(this).registerOnSharedPreferenceChangeListener(updateListener)
         voicePrefs.registerOnSharedPreferenceChangeListener(updateListener)
+        contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+            false,
+            accessibilityObserver,
+        )
         FloatingVoiceService.onRunningChanged = ::refresh
         HaasAccessibilityService.listeners.add(connectionChanged)
         ModelSetup.shared.attach(modelChanged)
@@ -188,6 +222,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        contentResolver.unregisterContentObserver(accessibilityObserver)
         AppUpdates.preferences(this).unregisterOnSharedPreferenceChangeListener(updateListener)
         voicePrefs.unregisterOnSharedPreferenceChangeListener(updateListener)
         ModelSetup.shared.detach(modelChanged)
@@ -260,24 +295,113 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun osSettingEnabled(): Boolean = try {
+        isAccessibilityServiceListed(
+            Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+            packageName,
+            HaasAccessibilityService::class.java.name,
+        )
+    } catch (_: SecurityException) {
+        false
+    }
+
+    private fun currentDirectMode() = directAccessMode(
+        serviceConnected = HaasAccessibilityService.instance != null,
+        settingEnabled = Build.VERSION.SDK_INT >= 33 && osSettingEnabled(),
+        consent = voicePrefs.getBoolean(VoiceText.DIRECT_CONSENT, false),
+        inAppEnabled = voicePrefs.getBoolean(VoiceText.DIRECT_INPUT, false),
+    )
+
+    private fun disableHaasAccessibility() {
+        voicePrefs.edit().putBoolean(VoiceText.DIRECT_INPUT, false).apply()
+        when (resolveDisableAction(currentDirectMode(), HaasAccessibilityService::disableForUser)) {
+            DirectDisableAction.ALREADY_OFF -> {
+                refresh()
+                message("Haasのユーザー補助はすでにオフです")
+            }
+            DirectDisableAction.DISABLE_SELF -> {
+                refresh()
+                Snackbar.make(editor, "Haasのユーザー補助をオフにしました", Snackbar.LENGTH_LONG)
+                    .setAction("音声キーボード") { showImeGuide() }
+                    .show()
+                window.decorView.postDelayed({
+                    if (!isFinishing && !isDestroyed && currentDirectMode().osPermissionEnabled) {
+                        refresh()
+                        openDirectSettings()
+                        message("「Haas-ja 直接入力」をオフにしてください")
+                    }
+                }, 450)
+            }
+            DirectDisableAction.OPEN_HAAS_SETTINGS -> {
+                refresh()
+                openDirectSettings()
+                message("「Haas-ja 直接入力」をオフにしてください")
+            }
+        }
+    }
+
+    private fun openImeSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        } catch (_: android.content.ActivityNotFoundException) {
+            message("端末の設定からキーボード設定を開いてください")
+        }
+    }
+
+    private fun handleDirectAction(action: DirectDialogAction) {
+        when (action) {
+            DirectDialogAction.CONSENT_AND_ENABLE -> {
+                val connected = HaasAccessibilityService.instance != null
+                voicePrefs.edit().putBoolean(VoiceText.DIRECT_CONSENT, true)
+                    .putBoolean(VoiceText.DIRECT_INPUT, true).apply()
+                refresh()
+                if (!connected) openDirectSettings()
+            }
+            DirectDialogAction.DISABLE_HAAS_ACCESSIBILITY -> disableHaasAccessibility()
+            DirectDialogAction.OPEN_HAAS_OS_SETTINGS -> openDirectSettings()
+            DirectDialogAction.OPEN_APP_DETAILS -> startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
+            )
+            DirectDialogAction.DECLINE_CONSENT -> {
+                voicePrefs.edit().putBoolean(VoiceText.DIRECT_CONSENT, false)
+                    .putBoolean(VoiceText.DIRECT_INPUT, false).apply()
+                refresh()
+            }
+            DirectDialogAction.CLOSE -> Unit
+        }
+    }
+
     private fun showDirectSettings() {
         if (Build.VERSION.SDK_INT < 33) return
+        val spec = directDialogSpec(currentDirectMode())
         MaterialAlertDialogBuilder(this)
-            .setTitle("いつものキーボードに直接入力")
-            .setMessage(
-                "Gboard などを使いながら声で書き込むには、ユーザー補助の「Haas-ja 直接入力」をオンにします。\n\n" +
-                    "録音操作の後、挿入先を確認するため、選択中の文字と前後の短い範囲を端末内で読み取ります。入力内容は保存・送信しません。\n\n" +
-                    "ホームでオフにするとコピーに切り替わります。許可自体を取り消すにはユーザー補助でオフにしてください。\n\n" +
-                    "アクセスを拒否された場合は、提供元を信頼できるときだけ「アプリ情報」右上のメニューで「制限付き設定を許可」を選び、もう一度設定します。",
-            )
-            .setPositiveButton("ユーザー補助を開く") { _, _ ->
-                openAccessibilityList()
-            }
-            .setNeutralButton("アプリ情報") { _, _ ->
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            }
-            .setNegativeButton("閉じる", null)
+            .setTitle(spec.title)
+            .setMessage(spec.message)
+            .setPositiveButton(spec.positive.label) { _, _ -> handleDirectAction(spec.positive.action) }
+            .setNeutralButton(spec.neutral.label) { _, _ -> handleDirectAction(spec.neutral.action) }
+            .setNegativeButton(spec.negative.label) { _, _ -> handleDirectAction(spec.negative.action) }
             .show()
+    }
+
+    private fun handleImeAction(action: ImeDialogAction) {
+        when (action) {
+            ImeDialogAction.SHOW_IME_PICKER -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            ImeDialogAction.OPEN_IME_SETTINGS -> openImeSettings()
+            ImeDialogAction.CLOSE -> Unit
+        }
+    }
+
+    private fun showImeGuide() {
+        val spec = imeGuideDialogSpec(imeEnabled())
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(spec.title)
+            .setMessage(spec.message)
+            .setPositiveButton(spec.positive.label) { _, _ -> handleImeAction(spec.positive.action) }
+            .setNegativeButton(spec.negative.label) { _, _ -> handleImeAction(spec.negative.action) }
+        if (spec.neutral != null) {
+            dialog.setNeutralButton(spec.neutral.label) { _, _ -> handleImeAction(spec.neutral.action) }
+        }
+        dialog.show()
     }
 
     private fun chooseVisibility() {
@@ -308,11 +432,13 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         if (isDestroyed) return
         val running = FloatingVoiceService.isRunning
-        val ready = HaasEngine.isLoaded
+        val loaded = HaasEngine.loadedVariant
+        val ready = loaded != null
         val setup = ModelSetup.shared.status
         val modelBusy = setup.busy
         val modelError = setup.label
-        hasDirect = HaasAccessibilityService.instance != null
+        serviceConnected = HaasAccessibilityService.instance != null
+        val directMode = currentDirectMode()
         toggle.isChecked = running
         toggle.isEnabled = running || ready
         mic.isEnabled = ready && memo != Memo.PROCESSING
@@ -324,49 +450,116 @@ class MainActivity : AppCompatActivity() {
             showOnlyWhileTyping -> "キーボードを開くと波形が現れます"
             else -> getString(R.string.under_mic)
         }
-        val directEnabled = hasDirect && voicePrefs.getBoolean(VoiceText.DIRECT_INPUT, true)
+        val directEnabled = directMode.switchChecked
         syncingDirect = true
         findViewById<MaterialSwitch>(R.id.directToggle).isChecked = directEnabled
         syncingDirect = false
         findViewById<TextView>(R.id.holdTip).text = when {
             !ready -> "録音と音声認識は端末内で行います"
             Build.VERSION.SDK_INT < 33 -> "話した後に「コピーする」をタップ"
-            !directEnabled -> "コピーのみ · 下の「直接入力」で切り替え"
-            else -> getString(R.string.hero_desc)
+            else -> directMode.heroHint() ?: getString(R.string.hero_desc)
         }
         findViewById<TextView>(R.id.visibilityBtn).text = if (showOnlyWhileTyping) "入力中だけ表示" else "常に表示"
         findViewById<TextView>(R.id.directStatus).apply {
-            text = when {
-                !hasDirect -> "コピーのみ · ユーザー補助を開く"
-                !directEnabled -> "コピーのみ · 許可済み"
-                !running -> "オン · フロートは停止中"
-                else -> "オン · 入力欄に書き込みます"
-            }
+            text = directMode.statusText(running)
             setTextColor(getColor(if (directEnabled) R.color.haas_mint else R.color.haas_muted))
         }
-        findViewById<TextView>(R.id.imeStatus).text = if (imeEnabled()) "切り替え" else "設定する"
+        findViewById<TextView>(R.id.directHelp).text = directMode.helpLabel()
+        val hasIme = imeEnabled()
+        findViewById<TextView>(R.id.imeStatus).text = if (hasIme) "切り替え" else "設定する"
+        findViewById<TextView>(R.id.imeSubtitle).text = if (hasIme) {
+            getString(R.string.home_imeSubtitle)
+        } else {
+            "ユーザー補助不要 · 制限されるアプリと併用可"
+        }
         showWordCount()
         findViewById<TextView>(R.id.engineLabel).text = when {
-            ready -> "Haas-ja   ·   日本語   ·   オフライン"
+            loaded != null -> "Haas-ja ${loaded.title}   ·   日本語   ·   オフライン"
             modelBusy -> "認識モデルを準備中"
             else -> "認識モデルが必要です"
         }
         findViewById<View>(R.id.readyDot).alpha = if (ready) 1f else .3f
-        findViewById<View>(R.id.modelPanel).isVisible = !ready && (!modelBusy || modelError != null)
+        val setupText = when {
+            modelError == null -> if (modelBusy) "認識モデルを準備中" else null
+            modelBusy && setup.progress > 0 -> "$modelError　${setup.progress}%"
+            else -> modelError
+        }
+        val panel = !ready && (!modelBusy || modelError != null)
+        findViewById<View>(R.id.modelPanel).isVisible = panel
+        findViewById<View>(R.id.modelChoices).isVisible = !modelBusy
         findViewById<View>(R.id.modelActions).isVisible = !modelBusy
         findViewById<ProgressBar>(R.id.modelProgress).apply {
             isVisible = modelBusy
+            isIndeterminate = setup.progress == 0
             progress = setup.progress
         }
-        findViewById<TextView>(R.id.modelStatus).text = when {
-            modelBusy && modelError != null -> "$modelError　${setup.progress}%"
-            else -> modelError ?: "日本語の認識モデルを準備します（166.5 MiB）"
-        }
+        findViewById<TextView>(R.id.modelStatus).text =
+            setupText ?: "日本語の認識モデルを容量と精度で選んでください。あとから切り替えられます"
+        if (panel) renderModelChoices()
+        findViewById<TextView>(R.id.modelSubtitle).text =
+            setupText ?: loaded?.let { "${it.title} · ${it.facts}" } ?: "未設定"
+        findViewById<TextView>(R.id.modelRowStatus).text = if (ready) "変更" else "選ぶ"
         updateMemoActions()
     }
 
-    private fun importModel(uri: Uri?) {
-        ModelSetup.shared.install(applicationContext, uri)
+    private fun bindModelChoices() {
+        val group = findViewById<RadioGroup>(R.id.modelChoices)
+        val density = resources.displayMetrics.density
+        for (variant in ModelVariant.downloads) {
+            group.addView(MaterialRadioButton(this).apply {
+                id = View.generateViewId()
+                tag = variant
+                minHeight = (48 * density).toInt()
+                setPaddingRelative(paddingStart + (6 * density).toInt(), (6 * density).toInt(), 0, (6 * density).toInt())
+                setTextColor(getColor(R.color.haas_white))
+                textSize = 15f
+            })
+        }
+        group.check(group.getChildAt(0).id)
+        group.setOnCheckedChangeListener { _, _ -> refresh() }
+    }
+
+    private fun chosenModel(): ModelVariant {
+        val group = findViewById<RadioGroup>(R.id.modelChoices)
+        return group.findViewById<View>(group.checkedRadioButtonId)?.tag as? ModelVariant
+            ?: ModelVariant.downloads.first()
+    }
+
+    private fun renderModelChoices() {
+        val installed = HaasEngine.installedVariants(this)
+        val group = findViewById<RadioGroup>(R.id.modelChoices)
+        for (index in 0 until group.childCount) {
+            val choice = group.getChildAt(index) as TextView
+            val variant = choice.tag as ModelVariant
+            choice.text = SpannableStringBuilder("${variant.title} · ${variant.pitch}").apply {
+                val start = length
+                append("\n").append(variant.facts)
+                if (variant in installed) append(" · 取得済み")
+                setSpan(ForegroundColorSpan(getColor(R.color.haas_muted)), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                setSpan(RelativeSizeSpan(.87f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        findViewById<TextView>(R.id.downloadBtn).text =
+            if (chosenModel() in installed) "このモデルを使う" else getString(R.string.download)
+    }
+
+    private fun useChosenModel() {
+        val variant = chosenModel()
+        val setup = ModelSetup.shared
+        val started = if (variant in HaasEngine.installedVariants(this)) {
+            setup.switch(this, variant)
+        } else {
+            setup.download(this, variant)
+        }
+        if (!started) message("別のモデルを準備中です")
+    }
+
+    private fun pickModelFile() {
+        if (ModelSetup.shared.status.busy) message("別のモデルを準備中です") else pickFile.launch(arrayOf("*/*"))
+    }
+
+    private fun importModel(uri: Uri) {
+        if (!ModelSetup.shared.import(applicationContext, uri)) message("別のモデルを準備中です")
     }
 
     private fun showWordCount() {

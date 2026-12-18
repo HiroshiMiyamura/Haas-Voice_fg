@@ -3,23 +3,22 @@ package com.studioyebisu.haasandroid
 import android.content.Context
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 object HaasEngine {
-    const val MODEL_FILENAME = "haas-ja-ternary.safetensors"
-    const val MODEL_URL =
-        "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors"
-    const val EXPECTED_SHA256 =
-        "d213d05ce39b86a345ed165eec036d3620b040c0945ca66508297b98d3b5d84f"
-    const val EXPECTED_BYTES = 174_627_045L
     const val DEFAULT_THREADS = 6
+    internal const val NOT_FOUND = "Model file not found"
+    internal const val UNVERIFIED = "Model verification failed"
+    internal const val LOAD_FAILED = "Model load failed"
+    private const val ACTIVE_MODEL = "model.active"
 
     data class LoadResult(
         val ok: Boolean,
         val loadMs: Double = 0.0,
         val rssMb: Double = 0.0,
         val threads: Int = DEFAULT_THREADS,
-        val modelName: String = MODEL_FILENAME,
+        val modelName: String = "",
         val error: String = "",
     )
 
@@ -35,10 +34,13 @@ object HaasEngine {
 
     private val executor = Executors.newSingleThreadExecutor()
     private val loadLock = Any()
+    private val slot = LoadedModel()
 
-    @Volatile
-    var isLoaded: Boolean = false
-        private set
+    internal val loadedVariant: ModelVariant? get() = slot.variant
+
+    val isLoaded: Boolean get() = slot.variant != null
+
+    val loadedModelName: String get() = slot.variant?.filename.orEmpty()
 
     @Volatile
     var lastLoadMs: Double = 0.0
@@ -48,22 +50,31 @@ object HaasEngine {
     var lastRssMb: Double = 0.0
         private set
 
-    @Volatile
-    var loadedModelName: String = MODEL_FILENAME
-        private set
+    fun findModelFile(context: Context): File? =
+        activeVariant(context)?.let { ModelPolicy.findManagedModelFile(context.filesDir, it.filename, it.bytes) }
 
-    fun findModelFile(context: Context): File? {
-        val filesDir = context.filesDir
-        return ModelPolicy.findManagedModelFile(filesDir, MODEL_FILENAME, EXPECTED_BYTES)
-    }
+    internal fun installedVariants(context: Context): Set<ModelVariant> =
+        ModelVariant.entries.filterTo(mutableSetOf()) {
+            ModelPolicy.findManagedModelFile(context.filesDir, it.filename, it.bytes) != null
+        }
+
+    internal fun activeVariant(saved: String?, installed: (ModelVariant) -> Boolean): ModelVariant? =
+        ModelVariant.fromId(saved) ?: ModelVariant.V10_TERNARY.takeIf(installed)
+
+    private fun activeVariant(context: Context): ModelVariant? =
+        activeVariant(context.voicePrefs.getString(ACTIVE_MODEL, null)) {
+            ModelPolicy.findManagedModelFile(context.filesDir, it.filename, it.bytes) != null
+        }
 
     fun submit(task: () -> Unit) {
         executor.execute(task)
     }
 
+    internal fun <T> onEngine(task: () -> T): T = executor.submit(Callable(task)).get()
+
     fun ensureLoaded(context: Context): LoadResult {
         synchronized(loadLock) {
-            if (isLoaded) {
+            slot.variant?.let { loaded ->
                 val rss = HaasNative.nativeGetRssMb().takeIf { it > 0.0 } ?: lastRssMb
                 lastRssMb = rss
                 return LoadResult(
@@ -71,29 +82,39 @@ object HaasEngine {
                     loadMs = lastLoadMs,
                     rssMb = rss,
                     threads = DEFAULT_THREADS,
-                    modelName = loadedModelName,
+                    modelName = loaded.filename,
                 )
             }
-            val filesDir = context.filesDir
-            val file = ModelPolicy.findManagedModelFile(filesDir, MODEL_FILENAME, EXPECTED_BYTES)
-                ?: return LoadResult(ok = false, error = "Model file not found")
-            return loadVerifiedLocked(filesDir, file)
+            val active = activeVariant(context) ?: return LoadResult(ok = false, error = NOT_FOUND)
+            return activate(context, active)
         }
     }
 
-    fun forceLoad(context: Context, file: File): LoadResult {
+    internal fun switchTo(context: Context, variant: ModelVariant): LoadResult {
         synchronized(loadLock) {
-            val filesDir = context.filesDir
-            return loadVerifiedLocked(filesDir, file)
+            return activate(context, variant)
         }
+    }
+
+    private fun activate(context: Context, variant: ModelVariant): LoadResult {
+        val filesDir = context.filesDir
+        val result = slot.switchTo(variant) { load(filesDir, it) }
+        if (result.ok) context.voicePrefs.edit().putString(ACTIVE_MODEL, variant.id).apply()
+        return result
+    }
+
+    private fun load(filesDir: File, variant: ModelVariant): LoadResult {
+        val file = ModelPolicy.findManagedModelFile(filesDir, variant.filename, variant.bytes)
+            ?: return LoadResult(ok = false, error = NOT_FOUND)
+        return loadVerifiedLocked(filesDir, file, variant.filename, variant.bytes, variant.sha256)
     }
 
     internal fun loadVerifiedLocked(
         filesDir: File,
         file: File,
-        expectedFilename: String = MODEL_FILENAME,
-        expectedBytes: Long = EXPECTED_BYTES,
-        expectedSha256: String = EXPECTED_SHA256,
+        expectedFilename: String,
+        expectedBytes: Long,
+        expectedSha256: String,
         loader: (File) -> LoadResult = ::loadNativeFile,
     ): LoadResult {
         val verified = ModelPolicy.verifyManagedModelFile(
@@ -102,7 +123,7 @@ object HaasEngine {
             expectedFilename = expectedFilename,
             expectedBytes = expectedBytes,
             expectedSha256 = expectedSha256,
-        ) ?: return LoadResult(ok = false, error = "Model verification failed")
+        ) ?: return LoadResult(ok = false, error = UNVERIFIED)
         return loader(verified)
     }
 
@@ -110,10 +131,8 @@ object HaasEngine {
         return try {
             val res = JSONObject(HaasNative.nativeLoadModel(file.path, DEFAULT_THREADS))
             if (res.optBoolean("ok")) {
-                isLoaded = true
                 lastLoadMs = res.optDouble("load_ms", 0.0)
                 lastRssMb = res.optDouble("rss_mb", 0.0)
-                loadedModelName = file.name
                 LoadResult(
                     ok = true,
                     loadMs = lastLoadMs,
@@ -122,12 +141,10 @@ object HaasEngine {
                     modelName = file.name,
                 )
             } else {
-                isLoaded = false
-                LoadResult(ok = false, error = "Model load failed")
+                LoadResult(ok = false, error = LOAD_FAILED)
             }
         } catch (_: Exception) {
-            isLoaded = false
-            LoadResult(ok = false, error = "Model load failed")
+            LoadResult(ok = false, error = LOAD_FAILED)
         }
     }
 
@@ -154,5 +171,23 @@ object HaasEngine {
         } catch (_: Exception) {
             TranscribeResult(ok = false, error = "Transcription error")
         }
+    }
+}
+
+internal class LoadedModel {
+    @Volatile
+    var variant: ModelVariant? = null
+        private set
+
+    fun switchTo(target: ModelVariant, load: (ModelVariant) -> HaasEngine.LoadResult): HaasEngine.LoadResult {
+        val previous = variant
+        val result = load(target)
+        variant = when {
+            result.ok -> target
+            previous == null || previous == target || result.error != HaasEngine.LOAD_FAILED -> previous
+            load(previous).ok -> previous
+            else -> null
+        }
+        return result
     }
 }

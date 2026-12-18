@@ -94,3 +94,21 @@ impl HaasModel {
         self.transcribe_pcm16k(&wave)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "needs the Haas-ja v1.5 archives and work/demo.wav in the sibling haas-redux-15 checkout"]
+    fn v15_ternary_and_q4_archives_transcribe_demo() {
+        let redux = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../haas-redux-15");
+        // The haas-redux-15 PyTorch FP32 reference prints this for both archives.
+        let expected = "多くの場合、海外のギャップイヤーコースに入学することで、企画後に実際に大学に進学しやすくなります。";
+        for name in ["haas-ja-ternary.safetensors", "haas-ja-q4.safetensors"] {
+            let model = HaasModel::load(redux.join("output").join(name)).unwrap();
+            let got = model.transcribe_wav(redux.join("work/demo.wav")).unwrap();
+            assert_eq!(got.text, expected, "{name}");
+        }
+    }
+}

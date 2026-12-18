@@ -14,7 +14,7 @@ class ModelImportTest {
 
     @Test fun cleanupOnlyTouchesInterruptedTemporaryModels() {
         val stale = files.newFile("haas123456.part")
-        val kept = listOf("haas-ja-ternary.safetensors", "haas-voice.part", "extra.part", "haas1.part.bak")
+        val kept = (ModelVariant.entries.map { it.filename } + listOf("haas-voice.part", "extra.part", "haas1.part.bak"))
             .map { files.newFile(it) }
         ModelImport.removeInterruptedDownloads(files.root)
         assertFalse(stale.exists())
