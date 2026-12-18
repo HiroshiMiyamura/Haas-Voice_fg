@@ -97,11 +97,6 @@ class HaasInputMethodService : InputMethodService() {
     private val session by lazy(LazyThreadSafetyMode.NONE) {
         DictationSession(
             this,
-            onReady = {
-                if (voicePrefs.getBoolean(VoiceText.HAPTICS, true)) {
-                    inputView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                }
-            },
             onLevel = { level, _ ->
                 if (state.active?.processing == false) {
                     inputView?.findViewById<VoiceWaveView>(R.id.imeWaveView)?.pushLevel(level)
