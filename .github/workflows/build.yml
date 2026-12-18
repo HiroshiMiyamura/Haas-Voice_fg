@@ -69,7 +69,7 @@ jobs:
       - name: Build native library and test
         working-directory: source
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.3.13750724
         run: |
           rustup target add aarch64-linux-android 2>/dev/null || true
           cargo test --locked --release --workspace
@@ -77,14 +77,14 @@ jobs:
       - name: Build native library for Android
         working-directory: source
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.3.13750724
         run: python tools/build_android_native.py
 
       - name: Build APK with Gradle
         working-directory: source/android
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.3.13750724
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.3.13750724
         run: |
           gradle -p android --no-daemon --max-workers=4 \
             :app:assembleRelease \
