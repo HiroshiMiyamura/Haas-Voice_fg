@@ -125,7 +125,7 @@ internal class DictationSession(
         try {
             captureExecutor.execute { capture(run) }
             val deadline = SystemClock.uptimeMillis() + 5_000L
-            while (!run.started && !run.openFailed && run.stop.get().not()) {
+            while (run.started.not() && run.openFailed == null && run.stop.get().not()) {
                 if (SystemClock.uptimeMillis() >= deadline) {
                     Log.d(TAG, "start: open timeout")
                     run.abort()
