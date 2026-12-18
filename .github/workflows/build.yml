@@ -38,6 +38,7 @@ jobs:
           unzip -q cmdline-tools.zip -d "$tools_dir"
           mv "$tools_dir/cmdline-tools" "$tools_dir/latest"
           rm cmdline-tools.zip
+          echo "$sdk_dir/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
 
       - name: Install SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.1" "ndk;27.3.13750724"
