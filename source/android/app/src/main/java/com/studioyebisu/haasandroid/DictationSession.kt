@@ -58,9 +58,10 @@ internal class DictationSession(
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
         onReady: () -> Unit = {},
+        deviceUnlocked: () -> Boolean = { true },
     ) : this(
         HandlerMain(), captureThread, microphone(context.applicationContext), EngineInference(context.applicationContext),
-        onLevel, onProcessing, onResult, onError, onReady, context.applicationContext::isDictationUnlocked,
+        onLevel, onProcessing, onResult, onError, onReady, deviceUnlocked,
     )
 
     private data class Meter(val level: Float, val seconds: Float)

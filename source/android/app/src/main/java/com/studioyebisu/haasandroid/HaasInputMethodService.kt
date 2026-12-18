@@ -416,7 +416,7 @@ class HaasInputMethodService : InputMethodService() {
             Log.d("HaasDiag", "startDictation: state.startDictation returned null — sameEditor=${sameEditor(target.editor)} isCurrent=${state.isCurrent(target, sameEditor(target.editor), isInputViewShown)}")
             return
         }
-            Log.d("HaasDiag", "startDictation: session.start() returned ${session.start()}")
+        Log.d("HaasDiag", "startDictation: started=${session.start()}")
         render()
 
         clearPendingAnchor()
