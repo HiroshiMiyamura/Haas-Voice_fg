@@ -7,6 +7,7 @@ import android.media.AudioRecord
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executor
@@ -155,7 +156,7 @@ internal class DictationSession(
         runs.decrementAndGet()
         main.remove(run.timeout)
         main.remove(run.checkLock)
-        run.abort(true)
+        run.abort()
         return true
     }
 
