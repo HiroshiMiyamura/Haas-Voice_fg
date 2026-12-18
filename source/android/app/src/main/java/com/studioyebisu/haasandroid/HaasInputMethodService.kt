@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.text.InputType
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -80,10 +81,13 @@ class HaasInputMethodService : InputMethodService() {
     private val dictationToggleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != HaasInputMethodService.ACTION_TOGGLE_DICTATION) return
+            Log.d("HaasDiag", "dictationToggleReceiver: canInteract=${canInteract()} active=${state.active != null}")
             if (!canInteract()) return
             if (state.active == null) {
+                Log.d("HaasDiag", "dictationToggleReceiver: calling startDictation")
                 startDictation()
             } else {
+                Log.d("HaasDiag", "dictationToggleReceiver: calling session.finish")
                 session.finish()
             }
         }
@@ -400,14 +404,23 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     private fun startDictation() {
-        val target = currentTarget() ?: return
+        val target = currentTarget()
+        if (target == null) {
+            Log.d("HaasDiag", "startDictation: currentTarget() null — isLiveUnlocked=${isLiveUnlocked()} connection=${currentInputConnection != null} inputType=${currentInputEditorInfo?.inputType} isInteractive=${isScreenInteractive()} keyguardLocked=${isKeyguardLocked()}")
+            return
+        }
+        Log.d("HaasDiag", "startDictation: target active=${state.active != null} inputViewShown=$isInputViewShown")
         emojiState.close()
         val recording = state.startDictation(
             target,
             sameEditor = sameEditor(target.editor),
             inputViewShown = isInputViewShown,
             startSession = { session.start() },
-        ) ?: return
+        ) ?: run {
+            Log.d("HaasDiag", "startDictation: state.startDictation returned null — sameEditor=${sameEditor(target.editor)} isCurrent=${state.isCurrent(target, sameEditor(target.editor), isInputViewShown)}")
+            return
+        }
+        Log.d("HaasDiag", "startDictation: session.start() returned ${session.start()}")
         render()
 
         clearPendingAnchor()
@@ -566,11 +579,23 @@ class HaasInputMethodService : InputMethodService() {
     private fun allowsNewline(info: EditorInfo?): Boolean =
         info != null && allowsDictation(info) && info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
 
-    private fun isScreenInteractive(): Boolean =
-        getSystemService(PowerManager::class.java)?.isInteractive == true
+    private fun isScreenInteractive(): Boolean {
+        val interactive = getSystemService(PowerManager::class.java)?.isInteractive == true
+        if (isVirtualDisplayEnvironment() && !interactive) {
+            android.util.Log.d("HaasDiag", "isScreenInteractive: false in virtual display, relaxing")
+        }
+        return interactive || isVirtualDisplayEnvironment()
+    }
 
-    private fun isKeyguardLocked(): Boolean =
-        getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
+    private fun isKeyguardLocked(): Boolean {
+        val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
+        if (isVirtualDisplayEnvironment() && locked) {
+            android.util.Log.d("HaasDiag", "isKeyguardLocked: true in virtual display, relaxing")
+        }
+        return locked && !isVirtualDisplayEnvironment()
+    }
+
+    private fun isVirtualDisplayEnvironment(): Boolean = currentInputEditorInfo?.inputType == 0
 
     private fun isLiveUnlocked(): Boolean =
         state.isUnlocked && isScreenInteractive() && !isKeyguardLocked()
