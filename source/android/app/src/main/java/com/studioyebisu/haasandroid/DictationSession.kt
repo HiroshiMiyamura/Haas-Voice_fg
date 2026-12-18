@@ -31,6 +31,14 @@ internal fun Context.keyguardLocked(): Boolean =
 internal fun Context.isVirtualDisplayEnvironment(): Boolean =
     currentInputConnection == null && (currentInputEditorInfo?.inputType == 0 || !isInteractive())
 
+internal fun Context.isDictationUnlockedWithRelaxation(inputType: Int): Boolean {
+    if (!isVirtualDisplayEnvironment()) {
+        return isDictationUnlocked()
+    }
+    Log.d(TAG, "start: deviceUnlocked (relaxed) inputType=$inputType isInteractive=${isInteractive()} keyguardLocked=${keyguardLocked()}")
+    return true
+}
+
 internal interface DictationMain {
     fun post(task: Runnable, delayMs: Long = 0)
     fun remove(task: Runnable)
@@ -81,14 +89,6 @@ internal class DictationSession(
         HandlerMain(), captureThread, microphone(context.applicationContext), EngineInference(context.applicationContext),
         onLevel, onProcessing, onResult, onError, onReady, context.applicationContext.isDictationUnlockedWithRelaxation(inputType),
     )
-
-    private fun Context.isDictationUnlockedWithRelaxation(inputType: Int): Boolean {
-        if (!isVirtualDisplayEnvironment()) {
-            return isDictationUnlocked()
-        }
-        Log.d(TAG, "start: deviceUnlocked (relaxed) inputType=$inputType isInteractive=${isInteractive()} keyguardLocked=${keyguardLocked()}")
-        return true
-    }
 
     private data class Meter(val level: Float, val seconds: Float)
 
