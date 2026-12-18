@@ -213,7 +213,7 @@ internal class DictationSession(
             if (!run.stop.get()) {
                 openAudio().use { input ->
                     run.started = true
-                    Log.d("HaasDiag", "capture: audio opened, source=${input.source}")
+                    Log.d("HaasDiag", "capture: audio opened")
                     if (!run.stop.get()) {
                         submitInference(run) {
                             if (!inference.ensureLoaded()) run.inferenceError = "音声モデルを読み込めません。"
@@ -221,7 +221,7 @@ internal class DictationSession(
                         }
                         Log.d("HaasDiag", "capture: readAudio starting")
                         readAudio(run, input, segments)
-                        Log.d("HaasDiag", "capture: readAudio done total=${segments.totalSamples}")
+                        Log.d("HaasDiag", "capture: readAudio done")
                     }
                 }
             }
@@ -252,7 +252,7 @@ internal class DictationSession(
             main.post(Runnable { complete(run, error = "音声が聞き取れませんでした。") })
             return
         }
-        Log.d("HaasDiag", "capture: submitting final inference, audioSamples=${segments.totalSamples}")
+        Log.d("HaasDiag", "capture: submitting final inference")
         val finalQueued = submitInference(run) {
             val text = run.text.toString()
             val error = run.inferenceError ?: "音声が聞き取れませんでした。".takeIf { text.isEmpty() }
