@@ -2,9 +2,12 @@ package com.studioyebisu.haasandroid
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -12,6 +15,8 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+
+private const val TAG = "HaasDiag"
 
 internal fun Context.isDictationUnlocked(): Boolean =
     getSystemService(PowerManager::class.java)?.isInteractive == true &&
@@ -89,13 +94,16 @@ internal class DictationSession(
 
     fun start(): Boolean {
         if (!deviceUnlocked()) {
+            Log.d(TAG, "start: deviceUnlocked=false isInteractive=${isInteractive()} keyguardLocked=${keyguardLocked()}")
             onError(LOCKED_MESSAGE)
             return false
         }
         if (active != null || !micInUse.compareAndSet(false, true)) {
+            Log.d(TAG, "start: micInUse stuck=${!micInUse.compareAndSet(true, true)} active=${active != null}")
             onError("録音を開始できません。")
             return false
         }
+        Log.d(TAG, "start: minBuffer test ${runCatching { AudioRecord.getMinBufferSize(AudioCapture.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) }.getOrNull() ?: -1}")
         val run = Run()
         active = run
         runs.incrementAndGet()
@@ -105,11 +113,18 @@ internal class DictationSession(
             captureExecutor.execute { capture(run) }
         } catch (_: RejectedExecutionException) {
             micInUse.set(false)
+            Log.d(TAG, "start: captureExecutor rejected")
             complete(run, error = "録音を開始できません。")
             return false
         }
         return true
     }
+
+    private fun isInteractive(): Boolean =
+        getSystemService(PowerManager::class.java)?.isInteractive == true
+
+    private fun keyguardLocked(): Boolean =
+        getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
 
     fun finish() {
         active?.let(::beginProcessing)

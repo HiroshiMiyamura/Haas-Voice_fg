@@ -37,14 +37,25 @@ internal class AudioCapture private constructor(private val recorder: AudioRecor
             val minBuffer = AudioRecord.getMinBufferSize(
                 SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
             )
-            check(minBuffer > 0)
+            android.util.Log.d("HaasDiag", "open: minBuffer=$minBuffer (valid=${minBuffer > 0})")
+            if (minBuffer <= 0) {
+                android.util.Log.d("HaasDiag", "open: minBuffer <= 0, virtual display may lack audio HAL")
+                throw IllegalStateException("AudioRecord.getMinBufferSize returned $minBuffer")
+            }
             for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
+                val sourceName = when (source) {
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION -> "VOICE_RECOGNITION"
+                    MediaRecorder.AudioSource.MIC -> "MIC"
+                    else -> "unknown"
+                }
+                android.util.Log.d("HaasDiag", "open: trying source=$sourceName minBuffer=$minBuffer")
                 val recorder = try {
                     AudioRecord(
                         source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
                         AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer * 2, SAMPLE_RATE),
                     )
                 } catch (_: IllegalArgumentException) {
+                    android.util.Log.d("HaasDiag", "open: source=$sourceName IllegalArgumentException")
                     continue
                 }
                 var started = false
@@ -52,13 +63,16 @@ internal class AudioCapture private constructor(private val recorder: AudioRecor
                     if (recorder.state == AudioRecord.STATE_INITIALIZED) {
                         recorder.startRecording()
                         started = recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING
+                        android.util.Log.d("HaasDiag", "open: source=$sourceName started=$started state=${recorder.recordingState}")
                         if (started) return AudioCapture(recorder)
                     }
                 } catch (_: IllegalStateException) {
+                    android.util.Log.d("HaasDiag", "open: source=$sourceName IllegalStateException")
                 } finally {
                     if (!started) recorder.release()
                 }
             }
+            android.util.Log.d("HaasDiag", "open: all sources failed")
             error("AudioRecord could not start")
         }
     }
