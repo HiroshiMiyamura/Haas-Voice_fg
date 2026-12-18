@@ -22,6 +22,12 @@ internal fun Context.isDictationUnlocked(): Boolean =
     getSystemService(PowerManager::class.java)?.isInteractive == true &&
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
 
+internal fun Context.isInteractive(): Boolean =
+    getSystemService(PowerManager::class.java)?.isInteractive == true
+
+internal fun Context.keyguardLocked(): Boolean =
+    getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
+
 internal interface DictationMain {
     fun post(task: Runnable, delayMs: Long = 0)
     fun remove(task: Runnable)
@@ -34,6 +40,7 @@ internal interface DictationInference {
 }
 
 internal class DictationSession(
+    private val context: Lazy<Context>,
     private val main: DictationMain,
     private val captureExecutor: Executor,
     private val openAudio: () -> DictationAudioInput,
@@ -53,6 +60,7 @@ internal class DictationSession(
         onError: (String) -> Unit,
         onReady: () -> Unit = {},
     ) : this(
+        lazy(LazyThreadSafetyMode.NONE) { context.applicationContext },
         HandlerMain(), captureThread, microphone(context.applicationContext), EngineInference(context.applicationContext),
         onLevel, onProcessing, onResult, onError, onReady, context.applicationContext::isDictationUnlocked,
     )
@@ -94,7 +102,7 @@ internal class DictationSession(
 
     fun start(): Boolean {
         if (!deviceUnlocked()) {
-            Log.d(TAG, "start: deviceUnlocked=false isInteractive=${isInteractive()} keyguardLocked=${keyguardLocked()}")
+            Log.d(TAG, "start: deviceUnlocked=false isInteractive=${context.value.isInteractive()} keyguardLocked=${context.value.keyguardLocked()}")
             onError(LOCKED_MESSAGE)
             return false
         }
@@ -119,12 +127,6 @@ internal class DictationSession(
         }
         return true
     }
-
-    private fun isInteractive(): Boolean =
-        getSystemService(PowerManager::class.java)?.isInteractive == true
-
-    private fun keyguardLocked(): Boolean =
-        getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
 
     fun finish() {
         active?.let(::beginProcessing)
