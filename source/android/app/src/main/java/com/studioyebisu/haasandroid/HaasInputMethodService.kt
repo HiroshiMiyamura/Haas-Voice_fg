@@ -414,6 +414,9 @@ class HaasInputMethodService : InputMethodService() {
             startSession = { session.start() },
         ) ?: run {
             Log.d("HaasDiag", "startDictation: state.startDictation returned null — sameEditor=${sameEditor(target.editor)} isCurrent=${state.isCurrent(target, sameEditor(target.editor), isInputViewShown)}")
+            if (session.rollback()) {
+                Log.d("HaasDiag", "startDictation: rolled back zombie state")
+            }
             return
         }
         val started = session.start()

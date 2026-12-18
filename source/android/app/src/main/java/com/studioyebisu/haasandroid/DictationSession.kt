@@ -127,6 +127,16 @@ internal class DictationSession(
         return true
     }
 
+    fun rollback(): Boolean {
+        val run = active ?: return false
+        active = null
+        runs.decrementAndGet()
+        main.remove(run.timeout)
+        main.remove(run.checkLock)
+        run.abort()
+        return true
+    }
+
     fun finish() {
         active?.let(::beginProcessing)
     }
