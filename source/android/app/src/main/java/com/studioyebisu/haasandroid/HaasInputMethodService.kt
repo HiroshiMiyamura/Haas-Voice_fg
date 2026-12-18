@@ -97,7 +97,6 @@ class HaasInputMethodService : InputMethodService() {
     private val session by lazy(LazyThreadSafetyMode.NONE) {
         DictationSession(
             this,
-            currentInputEditorInfo?.inputType ?: 0,
             onReady = {
                 if (voicePrefs.getBoolean(VoiceText.HAPTICS, true)) {
                     inputView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -120,6 +119,7 @@ class HaasInputMethodService : InputMethodService() {
                     render(statusMessage = message)
                 } else syncDeviceState()
             },
+            deviceUnlocked = { isVirtualDisplayEnvironment() || isDictationUnlocked() },
         )
     }
 
