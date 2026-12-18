@@ -106,16 +106,20 @@ internal class DictationSession(
 
     fun start(): Boolean {
         if (!deviceUnlocked()) {
-            Log.d(TAG, "start: deviceUnlocked=false")
+            Log.d("HaasDiag", "start: false=deviceUnlocked")
             onError(LOCKED_MESSAGE)
             return false
         }
-        if (active != null || !micInUse.compareAndSet(false, true)) {
-            Log.d(TAG, "start: micInUse stuck=${!micInUse.compareAndSet(true, true)} active=${active != null}")
+        if (active != null) {
+            Log.d("HaasDiag", "start: skipped=activeNot")
+            return true
+        }
+        if (!micInUse.compareAndSet(false, true)) {
+            Log.d("HaasDiag", "start: false=micInUseBusy active=${active != null}")
             onError("録音を開始できません。")
             return false
         }
-        Log.d(TAG, "start: minBuffer test ${runCatching { AudioRecord.getMinBufferSize(AudioCapture.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) }.getOrNull() ?: -1}")
+        Log.d("HaasDiag", "start: minBuffer=${runCatching { AudioRecord.getMinBufferSize(AudioCapture.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) }.getOrNull() ?: -1}")
         val run = Run()
         active = run
         runs.incrementAndGet()
@@ -127,7 +131,7 @@ internal class DictationSession(
             val deadline = SystemClock.uptimeMillis() + 5_000L
             while (run.started.not() && run.openFailed == null && run.stop.get().not()) {
                 if (SystemClock.uptimeMillis() >= deadline) {
-                    Log.d(TAG, "start: open timeout")
+                    Log.d("HaasDiag", "start: false=openTimeout")
                     run.abort()
                     return false
                 }
@@ -135,18 +139,20 @@ internal class DictationSession(
             }
             openFailed = run.openFailed
             if (openFailed == null && run.started) {
-                Log.d(TAG, "start: opened")
+                Log.d("HaasDiag", "start: opened")
             }
         } catch (_: RejectedExecutionException) {
             micInUse.set(false)
-            Log.d(TAG, "start: captureExecutor rejected")
+            Log.d("HaasDiag", "start: false=captureRejected")
             run.abort()
             return false
         }
         if (openFailed != null) {
             run.abort()
+            Log.d("HaasDiag", "start: false=openFailed=$openFailed")
             return false
         }
+        Log.d("HaasDiag", "start: true")
         return true
     }
 
