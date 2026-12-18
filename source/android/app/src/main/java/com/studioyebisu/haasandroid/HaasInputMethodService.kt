@@ -440,13 +440,13 @@ class HaasInputMethodService : InputMethodService() {
                 false
             }
             Log.d("HaasDiag", "captureAnchor: ok=$ok type=$inputType conn=$connAlive inputTypeHex=${String.format("%08x", inputType)}")
-            if (!ok) {
-                inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
-                if (isVirtualDisplayEnvironment() && inputType == 0) {
-                    Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, skipping error render")
-                    render()
-                    return@task
-                }
+            inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
+            if (ok) {
+                render()
+            } else if (isVirtualDisplayEnvironment() && inputType == 0) {
+                Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, skipping error render")
+                render()
+            } else {
                 render(R.string.ime_status_editor_unavailable)
             }
         }
