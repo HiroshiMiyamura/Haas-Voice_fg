@@ -34,11 +34,19 @@ jobs:
           tools_dir="$sdk_dir/cmdline-tools"
           mkdir -p "$tools_dir"
           cd /tmp
-          curl -o cmdline-tools.zip -L "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          unzip -q cmdline-tools.zip -d "$tools_dir"
-          mv "$tools_dir/cmdline-tools" "$tools_dir/latest"
+          curl -f -o cmdline-tools.zip -L "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          unzip -qo cmdline-tools.zip -d "$tools_dir"
+          # The zip contains a "cmdline-tools" folder; move it to "latest"
+          if [ -d "$tools_dir/cmdline-tools" ]; then
+            mv "$tools_dir/cmdline-tools" "$tools_dir/latest"
+          elif [ -d "$tools_dir/cmdline-tools-linux" ]; then
+            mv "$tools_dir/cmdline-tools-linux" "$tools_dir/latest"
+          fi
           rm cmdline-tools.zip
           echo "$sdk_dir/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+      - name: Verify sdkmanager
+        run: which sdkmanager && sdkmanager --version
 
       - name: Install SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.1" "ndk;27.3.13750724"
