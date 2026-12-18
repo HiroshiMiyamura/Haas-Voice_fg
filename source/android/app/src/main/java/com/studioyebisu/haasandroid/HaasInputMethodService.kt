@@ -456,18 +456,24 @@ class HaasInputMethodService : InputMethodService() {
 
     private fun commitVoice(raw: String) {
         val activeTarget = state.active?.target
+        Log.d("HaasDiag", "commitVoice: raw=\"$raw\" activeTarget=${activeTarget != null} isLiveUnlocked=${isLiveUnlocked()}")
         val action = state.beginCommit(
             raw,
             sameEditor = activeTarget != null && isCurrent(activeTarget),
             inputViewShown = isInputViewShown,
             cancelSession = { session.cancel() },
         )
+        Log.d("HaasDiag", "commitVoice: action=${action::class.simpleName}")
         val ready = when (action) {
-            ImeCommitAction.Ignore, ImeCommitAction.Deferred -> return
+            ImeCommitAction.Ignore, ImeCommitAction.Deferred -> {
+                Log.d("HaasDiag", "commitVoice: skipping action=$action")
+                return
+            }
             ImeCommitAction.EditorChanged -> {
                 clearPendingAnchor()
                 inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
                 render(R.string.ime_status_editor_changed)
+                Log.d("HaasDiag", "commitVoice: EditorChanged")
                 return
             }
             is ImeCommitAction.Ready -> action
@@ -475,9 +481,11 @@ class HaasInputMethodService : InputMethodService() {
 
         val target = ready.target
         val anchor = ready.anchor
+        Log.d("HaasDiag", "commitVoice: Ready target=${target != null} anchor=${anchor != null} isCurrentTarget=${if (target != null) isCurrent(target) else "N/A"}")
         val formatted = VoiceText.format(this, ready.raw)
         val text = if (allowsNewline(target.editor.info)) formatted else formatted.lineSequence().joinToString(" ")
         if (text.isBlank()) {
+            Log.d("HaasDiag", "commitVoice: text.isBlank()")
             render(R.string.ime_status_no_voice)
             return
         }
