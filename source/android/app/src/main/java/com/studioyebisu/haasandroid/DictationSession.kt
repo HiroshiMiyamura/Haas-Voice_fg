@@ -74,6 +74,10 @@ internal class DictationSession(
         val audio = ConcurrentLinkedQueue<ShortArray>()
         val text = StringBuilder()
         val meterPending = AtomicBoolean()
+        @Volatile
+        var openFailed: String? = null
+        @Volatile
+        var started = false
         var processing = false
         var ready = false
 
@@ -116,12 +120,30 @@ internal class DictationSession(
         runs.incrementAndGet()
         main.post(run.timeout, MAX_RECORDING_MS)
         main.post(run.checkLock, LOCK_CHECK_MS)
+        var openFailed: String? = null
         try {
             captureExecutor.execute { capture(run) }
+            val deadline = SystemClock.uptimeMillis() + 5_000L
+            while (!run.started && !run.openFailed && run.stop.get().not()) {
+                if (SystemClock.uptimeMillis() >= deadline) {
+                    Log.d(TAG, "start: open timeout")
+                    run.abort()
+                    return false
+                }
+                Thread.sleep(1)
+            }
+            openFailed = run.openFailed
+            if (openFailed == null && run.started) {
+                Log.d(TAG, "start: opened")
+            }
         } catch (_: RejectedExecutionException) {
             micInUse.set(false)
             Log.d(TAG, "start: captureExecutor rejected")
-            complete(run, error = "録音を開始できません。")
+            run.abort()
+            return false
+        }
+        if (openFailed != null) {
+            run.abort()
             return false
         }
         return true
@@ -133,7 +155,7 @@ internal class DictationSession(
         runs.decrementAndGet()
         main.remove(run.timeout)
         main.remove(run.checkLock)
-        run.abort()
+        run.abort(true)
         return true
     }
 
@@ -176,12 +198,11 @@ internal class DictationSession(
             submittedSpeech = true
             enqueueAudio(run, samples)
         }
-        var opened = false
         var captureError: String? = null
         try {
             if (!run.stop.get()) {
                 openAudio().use { input ->
-                    opened = true
+                    run.started = true
                     if (!run.stop.get()) {
                         submitInference(run) {
                             if (!inference.ensureLoaded()) run.inferenceError = "音声モデルを読み込めません。"
@@ -194,7 +215,8 @@ internal class DictationSession(
             Thread.currentThread().interrupt()
             captureError = "録音が中断されました。"
         } catch (_: RuntimeException) {
-            captureError = if (opened) "録音が中断されました。" else "マイクを開始できません。"
+            captureError = if (run.started) "録音が中断されました。" else "マイクを開始できません。"
+            run.openFailed = captureError
         } finally {
             micInUse.set(false)
         }
