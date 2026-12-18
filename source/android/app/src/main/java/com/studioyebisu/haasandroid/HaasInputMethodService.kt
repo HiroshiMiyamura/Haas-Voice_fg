@@ -483,9 +483,16 @@ class HaasInputMethodService : InputMethodService() {
         }
 
         val connection = target.editor.connection
-        if (anchor.start > Int.MAX_VALUE - text.length || snapshot(connection) != anchor || !isCurrent(target)) {
-            render(R.string.ime_status_editor_changed)
-            return
+        if (anchor != null) {
+            if (anchor.start > Int.MAX_VALUE - text.length || snapshot(connection) != anchor || !isCurrent(target)) {
+                render(R.string.ime_status_editor_changed)
+                return
+            }
+        } else {
+            if (!isCurrent(target)) {
+                render(R.string.ime_status_editor_changed)
+                return
+            }
         }
 
         state.clearUndo()

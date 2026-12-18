@@ -111,7 +111,7 @@ internal class DictationSession(
             return false
         }
         if (active != null) {
-            Log.d("HaasDiag", "start: skipped=activeNot")
+            Log.d("HaasDiag", "start: true=alreadyActive")
             return true
         }
         if (!micInUse.compareAndSet(false, true)) {
