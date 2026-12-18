@@ -445,7 +445,7 @@ class HaasInputMethodService : InputMethodService() {
                 if (isVirtualDisplayEnvironment() && inputType == 0) {
                     Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, skipping error render")
                     render()
-                    return
+                    return@task
                 }
                 render(R.string.ime_status_editor_unavailable)
             }
