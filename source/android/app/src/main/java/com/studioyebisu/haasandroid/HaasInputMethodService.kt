@@ -426,15 +426,27 @@ class HaasInputMethodService : InputMethodService() {
         clearPendingAnchor()
         val task = Runnable {
             pendingAnchorTask = null
-            val ok = state.captureAnchor(
-                recording,
-                sameEditor = sameEditor(target.editor) && isLiveUnlocked(),
-                inputViewShown = isInputViewShown,
-                readSnapshot = { snapshot(target.editor.connection) },
-                cancelSession = { session.cancel() },
-            )
+            val inputType = target.editor.info.inputType
+            val connAlive = target.editor.connection != null && currentInputConnection != null
+            val ok = try {
+                state.captureAnchor(
+                    recording,
+                    sameEditor = sameEditor(target.editor) && isLiveUnlocked(),
+                    inputViewShown = isInputViewShown,
+                    readSnapshot = { snapshot(target.editor.connection) },
+                    cancelSession = { session.cancel() },
+                )
+            } catch (e: Exception) {
+                false
+            }
+            Log.d("HaasDiag", "captureAnchor: ok=$ok type=$inputType conn=$connAlive inputTypeHex=${String.format("%08x", inputType)}")
             if (!ok) {
                 inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
+                if (isVirtualDisplayEnvironment() && inputType == 0) {
+                    Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, skipping error render")
+                    render()
+                    return
+                }
                 render(R.string.ime_status_editor_unavailable)
             }
         }
