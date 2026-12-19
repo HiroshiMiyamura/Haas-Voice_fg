@@ -117,6 +117,10 @@ internal class DictationSession(
             Log.d("HaasDiag", "start: true=alreadyActive")
             return true
         }
+        if (micInUse.get()) {
+            Log.d("HaasDiag", "start: forceRelease stuck micInUse=true, resetting")
+            micInUse.set(false)
+        }
         if (!micInUse.compareAndSet(false, true)) {
             Log.d("HaasDiag", "start: false=micInUseBusy active=${active != null}")
             onError("録音を開始できません。")
