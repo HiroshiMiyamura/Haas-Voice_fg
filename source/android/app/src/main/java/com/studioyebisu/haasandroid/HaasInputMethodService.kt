@@ -418,6 +418,8 @@ class HaasInputMethodService : InputMethodService() {
         }
         Log.d("HaasDiag", "startDictation: target active=${state.active != null} inputViewShown=$isInputViewShown")
         emojiState.close()
+        // Store editor reference before startDictation so it survives even when recording is null
+        state.lastKnownEditor = target.editor
         val recording = state.startDictation(
             target,
             sameEditor = sameEditor(target.editor),
@@ -453,7 +455,7 @@ class HaasInputMethodService : InputMethodService() {
             }
             Log.d("HaasDiag", "captureAnchor: ok=$ok type=$inputType conn=$connAlive isVirtualDisplay=$isVirtualDisplay")
             inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
-            val recordingEditor = recording.target.editor
+            val recordingEditor = recording?.target?.editor
             if (ok) {
                 render()
             } else if (isVirtualDisplay) {
