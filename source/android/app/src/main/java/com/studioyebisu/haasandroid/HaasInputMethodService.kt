@@ -480,20 +480,20 @@ class HaasInputMethodService : InputMethodService() {
         if (action is ImeCommitAction.Ignore && currentConnection != null) {
             Log.d("HaasDiag", "commitVoice: Ignore but connection exists, re-acquiring target")
             val reAcquired = currentTarget()
+            Log.d("HaasDiag", "commitVoice: reAcquired=${reAcquired != null} currentConnection=${currentConnection != null}")
             if (reAcquired != null) {
                 val conn = reAcquired.editor.connection
                 Log.d("HaasDiag", "commitVoice: reAcquired conn=${conn != null}")
                 if (conn != null) {
-                    val formatted = VoiceText.format(this, raw)
-                    val text = if (allowsNewline(reAcquired.editor.info)) formatted else formatted.lineSequence().joinToString(" ")
-                    Log.d("HaasDiag", "commitVoice: reAcquired text=\"$text\"")
-                    val committed = batchEdit(conn) { conn.commitText(text, 1) }
-                    Log.d("HaasDiag", "commitVoice: reAcquired committed=$committed")
-                    state.clearUndo()
-                    render(R.string.ime_status_inserted)
-                    forceEndSession()
+                    commitTextDirectly(conn, raw)
                     return
                 }
+            }
+            // Fallback: use currentInputConnection directly (termux-x11 path)
+            if (currentInputEditorInfo != null) {
+                Log.d("HaasDiag", "commitVoice: direct fallback using currentInputConnection")
+                commitTextDirectly(currentConnection!!, raw)
+                return
             }
         }
         Log.d("HaasDiag", "commitVoice: action=${action::class.simpleName}")
@@ -582,6 +582,16 @@ class HaasInputMethodService : InputMethodService() {
         render(statusId)
     }
 
+    private fun commitTextDirectly(connection: InputConnection, raw: String) {
+        val formatted = VoiceText.format(this, raw)
+        val text = if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
+        Log.d("HaasDiag", "commitTextDirectly: text=\"$text\"")
+        val committed = batchEdit(connection) { connection.commitText(text, 1) }
+        Log.d("HaasDiag", "commitTextDirectly: committed=$committed")
+        render(R.string.ime_status_inserted)
+        forceEndSession()
+    }
+
     private fun undoVoice() {
         clearPendingAnchor()
         val last = state.takeUndo { session.cancel() } ?: return
@@ -648,7 +658,16 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     private fun currentTarget(): ImeTarget<EditorRef>? {
-        if (!isLiveUnlocked()) return null
+        val liveUnlocked = isLiveUnlocked()
+        val hasInfo = currentInputEditorInfo != null
+        val hasConnection = currentInputConnection != null
+        if (!liveUnlocked) Log.d("HaasDiag", "currentTarget: null isLiveUnlocked=$liveUnlocked")
+        if (!hasInfo) Log.d("HaasDiag", "currentTarget: null noEditorInfo")
+        if (!hasConnection) Log.d("HaasDiag", "currentTarget: null noConnection")
+        if (liveUnlocked && hasInfo && hasConnection) {
+            Log.d("HaasDiag", "currentTarget: OK info=${hasInfo} connection=${hasConnection}")
+        }
+        if (!liveUnlocked) return null
         val info = currentInputEditorInfo ?: return null
         val connection = currentInputConnection ?: return null
         return state.createTarget(
