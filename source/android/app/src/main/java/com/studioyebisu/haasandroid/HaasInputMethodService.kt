@@ -656,6 +656,12 @@ class HaasInputMethodService : InputMethodService() {
         val editorInfo = currentInputEditorInfo
         val inputViewShownAtCommit = isInputViewShown()
         Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} inputType=${editorInfo?.inputType} isInputViewShown=$inputViewShownAtCommit raw=\"$raw\"")
+        // When input view is hidden (e.g. Termux:X11 virtual display), show it first
+        // so the app renders the committed text immediately
+        if (!inputViewShownAtCommit) {
+            Log.d("HaasDiag", "commitTextDirectly: input view hidden, requesting show before commit")
+            requestShowSelf(0)
+        }
         val finishOk = connection.finishComposingText()
         val formatted = VoiceText.format(this, raw)
         val text = if (formatted != null && formatted.isNotEmpty()) {
