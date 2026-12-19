@@ -1,5 +1,7 @@
 package com.studioyebisu.haasandroid
 
+import android.util.Log
+
 internal data class ImeTarget<T : Any>(
     val sessionId: Long,
     val editor: T,
