@@ -7,7 +7,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.app.Dialog
-import android.util.Log
 import android.view.ContextThemeWrapper
 import android.widget.Toast
 import android.content.BroadcastReceiver
@@ -305,8 +304,6 @@ class FloatingVoiceService : Service() {
         val destination = (state as? State.Processing)?.destination ?: return
         val text = VoiceText.format(this, raw)
         if (text.isBlank()) return notice("聞き取れませんでした")
-        // Auto-clipboard: store text immediately (default ON, clipboard_only mode)
-        autoClipText(text)
         // Termux:X11 mode: commit via clipboard as primary path
         if (voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)) {
             deliverByTermuxX11(text, recognitionMs, destination)
@@ -336,52 +333,11 @@ class FloatingVoiceService : Service() {
 
     private fun deliverByTermuxX11(text: String, recognitionMs: Long, destination: Destination) {
         val sessionId = state.hashCode().toString()
-        val elapsedMs = SystemClock.elapsedRealtime() - stoppedAt
-        val injectMode = voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null)
         val clipCopied = VoiceText.copy(this, text)
-        val clipError: String? = if (!clipCopied) "clip_copy_failed" else null
-        if (injectMode != null) {
-            injectResult(text, sessionId, destination)
-        }
-        Log.d("HaasDiag", "FloatingVoiceService.deliverByTermuxX11: sessionId=$sessionId autoClipped=$clipCopied clipError=$clipError injectMode=$injectMode elapsedMs=$elapsedMs recognitionMs=$recognitionMs")
+        val elapsedMs = SystemClock.elapsedRealtime() - stoppedAt
+        val error: String? = if (!clipCopied) "clip_copy_failed" else null
+        Log.d("HaasDiag", "FloatingVoiceService.deliverByTermuxX11: sessionId=$sessionId state=COPIED clipCopied=$clipCopied elapsedMs=$elapsedMs recognitionMs=$recognitionMs error=$error")
         change(State.Copy(text), 15_000)
-    }
-
-    /** Auto-store text to clipboard on inference completion (default ON, clipboard_only). */
-    private fun autoClipText(text: String) {
-        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_CLIP_MODE, "clipboard_only")
-        if (mode != "clipboard_only" && mode != "clipboard_and_paste") return
-        val ok = VoiceText.copy(this, text)
-        Log.d("HaasDiag", "FloatingVoiceService.autoClipText: text=\"$text\" mode=$mode clipped=$ok")
-    }
-
-    /**
-     * Inject result text after clipboard storage.
-     * Modes:
-     *   - clipboard_only (default): does nothing here (text already auto-stored)
-     *   - clipboard_and_paste: sets clipboard then pastes via InputConnection
-     *   - commit_fallback: direct commitText (for normal editors, no screen sticking)
-     */
-    private fun injectResult(text: String, sessionId: String, destination: Destination) {
-        val mode = voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) ?: return
-        val target = (destination as? Destination.Editable)?.target ?: return
-        // connection() requires API 33+, check before calling to avoid API-level warnings-as-errors
-        if (Build.VERSION.SDK_INT < 33) return
-        val conn = target.owner.connection(target.stamp.session) ?: return
-        val clipError: String? = null
-        val pasteOk = when (mode) {
-            VoiceText.INJECT_CLIPBOARD_PASTE -> {
-                VoiceText.injectViaClipboardPaste(this, conn, text)
-            }
-            VoiceText.INJECT_COMMIT -> {
-                VoiceText.injectViaInputConnection(conn, text)
-            }
-            else -> {
-                Log.d("HaasDiag", "FloatingVoiceService.injectResult: unknown mode=$mode")
-                false
-            }
-        }
-        Log.d("HaasDiag", "FloatingVoiceService.injectResult: sessionId=$sessionId mode=$mode clipError=$clipError pasteOk=$pasteOk")
     }
 
     private fun undo(success: State.Success) {

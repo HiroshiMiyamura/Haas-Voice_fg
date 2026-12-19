@@ -661,10 +661,9 @@ class HaasInputMethodService : InputMethodService() {
         val inputViewShownAtCommit = isInputViewShown()
         Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} inputType=${editorInfo?.inputType} isInputViewShown=$inputViewShownAtCommit raw=\"$raw\"")
 
-        // Termux:X11 injection mode (flag: VoiceText.TERMUX_X11_INJECT_MODE = "commit" or "clipboard_paste")
+        // Termux:X11 test injection mode (flag: VoiceText.TERMUX_X11_INJECT_MODE = "commit" or "clipboard_paste")
         val isTermuxX11 = editorInfo?.packageName == "com.termux.x11"
-        val injectMode = if (isTermuxX11) (voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) ?: "clipboard_paste")
-            else voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null)
+        val injectMode = if (isTermuxX11) (voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) ?: "clipboard_paste") else null
         Log.d("HaasDiag", "commitTextDirectly: isTermuxX11=$isTermuxX11 injectMode=$injectMode inputViewShown=$inputViewShownAtCommit")
 
         if (isTermuxX11 && injectMode != null) {
@@ -673,21 +672,6 @@ class HaasInputMethodService : InputMethodService() {
                 "clipboard_paste" -> injectByClipboardPaste(connection, raw, inputViewShownAtCommit)
                 else -> Log.d("HaasDiag", "commitTextDirectly: unknown injectMode=$injectMode, falling through")
             }
-            return
-        }
-        // commit_fallback: direct commit without requestShowSelf (avoids screen sticking)
-        if (injectMode == VoiceText.INJECT_COMMIT && !isTermuxX11) {
-            val formatted = VoiceText.format(this, raw)
-            val text = if (formatted != null && formatted.isNotEmpty()) {
-                Log.d("HaasDiag", "commitTextDirectly.commit_fallback: formatted=\"$formatted\"")
-                if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
-            } else {
-                raw
-            }
-            val ok = connection.commitText(text, 1)
-            Log.d("HaasDiag", "commitTextDirectly.commit_fallback: commitText=$ok text=\"$text\"")
-            render(R.string.ime_status_inserted)
-            forceEndSession()
             return
         }
         // When input view is hidden (e.g. Termux:X11 virtual display), show it first
