@@ -69,7 +69,10 @@ class HaasInputMethodService : InputMethodService() {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 clearPendingAnchor()
                 emojiState.close()
-                state.onScreenOff { session.cancel() }
+                state.onScreenOff {
+                    Log.d("HaasDiag", "onScreenOff: cancel active=${state.active != null}")
+                    session.cancel()
+                }
                 syncVisible()
                 inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
                 render()
@@ -81,13 +84,13 @@ class HaasInputMethodService : InputMethodService() {
     private val dictationToggleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != HaasInputMethodService.ACTION_TOGGLE_DICTATION) return
-            Log.d("HaasDiag", "dictationToggleReceiver: canInteract=${canInteract()} active=${state.active != null}")
+            Log.d("HaasDiag", "dictationToggleReceiver: canInteract=${canInteract()} active=${state.active != null} isVirtualDisplay=${isVirtualDisplayEnvironment()} inputType=${currentInputEditorInfo?.inputType}")
             if (!canInteract()) return
             if (state.active == null) {
-                Log.d("HaasDiag", "dictationToggleReceiver: calling startDictation")
+                Log.d("HaasDiag", "dictationToggleReceiver: startDictation activeRun=${state.active != null} stop=${state.active?.processing}")
                 startDictation()
             } else {
-                Log.d("HaasDiag", "dictationToggleReceiver: calling session.finish")
+                Log.d("HaasDiag", "dictationToggleReceiver: finish activeRun=${state.active != null} processing=${state.active?.processing}")
                 session.finish()
             }
         }
@@ -202,13 +205,18 @@ class HaasInputMethodService : InputMethodService() {
             val recording = state.active
             when {
                 recording == null -> startDictation()
-                !recording.processing -> session.finish()
+                !recording.processing -> {
+                    Log.d("HaasDiag", "uiMicFinish: processing=${recording.processing} active=${state.active != null}")
+                    session.finish()
+                }
             }
         }
         mic.setOnTouchListener(::onMicTouch)
 
         view.findViewById<View>(R.id.imeCancelBtn).setOnClickListener {
-            if (state.active != null) cancelDictation(R.string.ime_status_cancelled)
+            if (state.active != null) {
+                Log.d("HaasDiag", "uiCancel: active=${state.active != null} processing=${state.active?.processing}")
+                cancelDictation(R.string.ime_status_cancelled)
             else requestHideSelf(0)
         }
         view.findViewById<View>(R.id.imeUndoBtn).setOnClickListener { undoVoice() }
@@ -261,7 +269,10 @@ class HaasInputMethodService : InputMethodService() {
         super.onStartInput(info, restarting)
         clearPendingAnchor()
         emojiState.close()
-        state.onStartInput(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1) { session.cancel() }
+        state.onStartInput(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1) {
+            Log.d("HaasDiag", "onStartInput: cancel active=${state.active != null}")
+            session.cancel()
+        }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -642,7 +653,10 @@ class HaasInputMethodService : InputMethodService() {
             clearPendingAnchor()
             emojiState.close()
         }
-        state.onDeviceStateChanged(interactive, locked) { session.cancel() }
+        state.onDeviceStateChanged(interactive, locked) {
+            Log.d("HaasDiag", "onDeviceStateChanged: cancel active=${state.active != null}")
+            session.cancel()
+        }
         syncVisible()
         if (!state.isUnlocked) inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -824,7 +838,10 @@ class HaasInputMethodService : InputMethodService() {
     private fun leaveInput() {
         clearPendingAnchor()
         emojiState.close()
-        state.onLeaveInput { session.cancel() }
+        state.onLeaveInput {
+            Log.d("HaasDiag", "onLeaveInput: cancel active=${state.active != null}")
+            session.cancel()
+        }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -833,7 +850,10 @@ class HaasInputMethodService : InputMethodService() {
     private fun resetInput() {
         clearPendingAnchor()
         emojiState.close()
-        state.reset { session.cancel() }
+        state.reset {
+            Log.d("HaasDiag", "reset: cancel active=${state.active != null}")
+            session.cancel()
+        }
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
     }
@@ -841,7 +861,10 @@ class HaasInputMethodService : InputMethodService() {
     private fun cancelDictation(@StringRes statusId: Int? = null) {
         clearPendingAnchor()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
-        state.cancelDictation { session.cancel() }
+        state.cancelDictation {
+            Log.d("HaasDiag", "cancelDictation: cancel active=${state.active != null}")
+            session.cancel()
+        }
         render(statusId)
     }
 

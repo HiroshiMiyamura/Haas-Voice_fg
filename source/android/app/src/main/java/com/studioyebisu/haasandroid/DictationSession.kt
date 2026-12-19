@@ -248,6 +248,7 @@ internal class DictationSession(
         }
         main.post(Runnable { beginProcessing(run) })
         segments.finish()
+        Log.d("HaasDiag", "capture: postBeginProcessing submittedSpeech=$submittedSpeech")
         if (!submittedSpeech) {
             Log.d("HaasDiag", "capture: complete noSpeech")
             main.post(Runnable { complete(run, error = "音声が聞き取れませんでした。") })
@@ -278,7 +279,6 @@ internal class DictationSession(
             val requested = minOf(frame.size - filled, MAX_SAMPLES - total, drainBudget)
             val count = if (draining) input.readBuffered(frame, filled, requested)
                 else input.read(frame, filled, requested)
-            Log.d("HaasDiag", "readAudio: draining=$draining stop=${run.stop.get()} aborted=${run.aborted.get()} read=$count requested=$requested total=$total")
             check(count in 0..requested)
             if (count == 0) {
                 if (draining) break
