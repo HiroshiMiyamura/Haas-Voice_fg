@@ -68,6 +68,10 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      - name: Check Kotlin Compilation First
+        working-directory: android
+        run: ./gradlew compileDebugKotlin --continue --stacktrace
+
       - name: Build native library and test
         working-directory: source
         run: |
