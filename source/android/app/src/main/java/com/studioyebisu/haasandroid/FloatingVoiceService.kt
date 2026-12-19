@@ -299,10 +299,16 @@ class FloatingVoiceService : Service() {
 
     private fun deliver(raw: String) {
         if (!active || !shouldShow()) return syncVisibility()
-        val recognitionMs = SystemClock.elapsedRealtime() - stoppedAt
+        val stoppedAtLocal = stoppedAt
+        val recognitionMs = SystemClock.elapsedRealtime() - stoppedAtLocal
         val destination = (state as? State.Processing)?.destination ?: return
         val text = VoiceText.format(this, raw)
         if (text.isBlank()) return notice("聞き取れませんでした")
+        // Termux:X11 mode: commit via clipboard as primary path
+        if (voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)) {
+            deliverByTermuxX11(text, recognitionMs, destination)
+            return
+        }
         val target = (destination as? Destination.Editable)?.target
         if (target == null) {
             change(State.Copy(text), 10_000)
@@ -316,13 +322,22 @@ class FloatingVoiceService : Service() {
                 WriteResult.NotWritten -> change(State.Copy(text), 10_000)
                 WriteResult.Unconfirmed -> notice("入力欄を確認してください")
                 is WriteResult.Inserted -> {
-                    val totalMs = SystemClock.elapsedRealtime() - stoppedAt
+                    val totalMs = SystemClock.elapsedRealtime() - stoppedAtLocal
                     lastLatency = "ready_ms=$firstFrameMs recognition_ms=$recognitionMs confirmed_ms=$totalMs"
                     pill.haptic()
                     if (result.undo != null) change(State.Success(result.undo), 3200) else notice("入力しました")
                 }
             }
         }
+    }
+
+    private fun deliverByTermuxX11(text: String, recognitionMs: Long, destination: Destination) {
+        val sessionId = state.hashCode().toString()
+        val clipCopied = VoiceText.copy(this, text)
+        val elapsedMs = SystemClock.elapsedRealtime() - stoppedAt
+        val error: String? = if (!clipCopied) "clip_copy_failed" else null
+        Log.d("HaasDiag", "FloatingVoiceService.deliverByTermuxX11: sessionId=$sessionId state=COPIED clipCopied=$clipCopied elapsedMs=$elapsedMs recognitionMs=$recognitionMs error=$error")
+        change(State.Copy(text), 15_000)
     }
 
     private fun undo(success: State.Success) {
