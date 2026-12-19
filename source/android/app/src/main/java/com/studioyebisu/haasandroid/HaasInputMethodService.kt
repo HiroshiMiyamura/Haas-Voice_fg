@@ -217,7 +217,9 @@ class HaasInputMethodService : InputMethodService() {
             if (state.active != null) {
                 Log.d("HaasDiag", "uiCancel: active=${state.active != null} processing=${state.active?.processing}")
                 cancelDictation(R.string.ime_status_cancelled)
-            else requestHideSelf(0)
+            } else {
+                requestHideSelf(0)
+            }
         }
         view.findViewById<View>(R.id.imeUndoBtn).setOnClickListener { undoVoice() }
         view.findViewById<View>(R.id.imeSwitchBtn).setOnClickListener {
