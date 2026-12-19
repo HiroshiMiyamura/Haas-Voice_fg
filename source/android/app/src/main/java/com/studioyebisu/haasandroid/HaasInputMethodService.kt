@@ -423,6 +423,7 @@ class HaasInputMethodService : InputMethodService() {
             sameEditor = sameEditor(target.editor),
             inputViewShown = isInputViewShown,
             startSession = { session.start() },
+            editor = target.editor,
         ) ?: run {
             Log.d("HaasDiag", "startDictation: state.startDictation returned null — sameEditor=${sameEditor(target.editor)} isCurrent=${state.isCurrent(target, sameEditor(target.editor), isInputViewShown)}")
             if (session.rollback()) {
@@ -453,10 +454,15 @@ class HaasInputMethodService : InputMethodService() {
             }
             Log.d("HaasDiag", "captureAnchor: ok=$ok type=$inputType conn=$connAlive isVirtualDisplay=$isVirtualDisplay")
             inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
+            val recordingEditor = recording.target.editor
             if (ok) {
                 render()
             } else if (isVirtualDisplay) {
-                Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, skipping error render")
+                Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, storing editor for commit fallback")
+                render()
+            } else if (state.lastKnownEditor == null && recordingEditor != null) {
+                Log.d("HaasDiag", "captureAnchor: editor cleared by UI, stored recording.editor=$recordingEditor")
+                state.lastKnownEditor = recordingEditor
                 render()
             } else {
                 render(R.string.ime_status_editor_unavailable)
@@ -491,7 +497,7 @@ class HaasInputMethodService : InputMethodService() {
             }
             // Fallback: use currentInputConnection directly (termux-x11 path)
             if (currentInputEditorInfo != null) {
-                val originalEditor = activeTarget?.editor
+                val originalEditor = activeTarget?.editor ?: state.lastKnownEditor
                 val origPackage = originalEditor?.info?.packageName
                 val origFieldId = originalEditor?.info?.fieldId
                 val curPackage = currentInputEditorInfo?.packageName
@@ -546,9 +552,9 @@ class HaasInputMethodService : InputMethodService() {
             }
         } else {
             if (currentInputConnection != null) {
-                val originalEditor = target.editor
-                val origPackage = originalEditor.info?.packageName
-                val origFieldId = originalEditor.info?.fieldId
+                val originalEditor = target.editor ?: state.lastKnownEditor
+                val origPackage = originalEditor?.info?.packageName
+                val origFieldId = originalEditor?.info?.fieldId
                 val curPackage = currentInputEditorInfo?.packageName
                 val curFieldId = currentInputEditorInfo?.fieldId
                 if (origPackage != curPackage || origFieldId != curFieldId) {

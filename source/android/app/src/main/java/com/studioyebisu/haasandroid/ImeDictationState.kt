@@ -55,6 +55,8 @@ internal class ImeDictationState<T : Any> {
         private set
     var press: ImePress<T>? = null
         private set
+    var lastKnownEditor: T? = null
+        private set
 
     val isUnlocked: Boolean
         get() = screenInteractive && !deviceLocked
@@ -136,11 +138,13 @@ internal class ImeDictationState<T : Any> {
     fun reset(cancelSession: () -> Unit) {
         sessionId++
         undo = null
+        lastKnownEditor = null
         cancelDictation(cancelSession)
     }
 
     fun cancelDictation(cancelSession: () -> Unit): Boolean {
         press = null
+        lastKnownEditor = null
         val wasActive = active != null
         active = null
         if (wasActive) cancelSession()
@@ -156,6 +160,7 @@ internal class ImeDictationState<T : Any> {
         if (!isCurrent(target, sameEditor, inputViewShown)) return null
         val recording = ImeActiveDictation(target)
         active = recording
+        lastKnownEditor = target.editor
         if (!startSession()) {
             if (active === recording) active = null
             return null
