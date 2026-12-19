@@ -656,6 +656,20 @@ class HaasInputMethodService : InputMethodService() {
         val editorInfo = currentInputEditorInfo
         val inputViewShownAtCommit = isInputViewShown()
         Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} inputType=${editorInfo?.inputType} isInputViewShown=$inputViewShownAtCommit raw=\"$raw\"")
+
+        // Termux:X11 test injection mode (flag: VoiceText.TERMUX_X11_INJECT_MODE = "commit" or "clipboard_paste")
+        val isTermuxX11 = editorInfo?.packageName == "com.termux.x11"
+        val injectMode = if (isTermuxX11) voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) else null
+        Log.d("HaasDiag", "commitTextDirectly: isTermuxX11=$isTermuxX11 injectMode=$injectMode inputViewShown=$inputViewShownAtCommit")
+
+        if (isTermuxX11 && injectMode != null) {
+            when (injectMode) {
+                "commit" -> injectByCommit(connection, raw, inputViewShownAtCommit)
+                "clipboard_paste" -> injectByClipboardPaste(connection, raw, inputViewShownAtCommit)
+                else -> Log.d("HaasDiag", "commitTextDirectly: unknown injectMode=$injectMode, falling through")
+            }
+            return
+        }
         // When input view is hidden (e.g. Termux:X11 virtual display), show it first
         // so the app renders the committed text immediately
         if (!inputViewShownAtCommit) {
@@ -680,6 +694,56 @@ class HaasInputMethodService : InputMethodService() {
         } else {
             forceEndSession()
         }
+    }
+
+    private fun injectByCommit(connection: InputConnection, raw: String, inputViewShown: Boolean) {
+        val formatted = VoiceText.format(this, raw)
+        val text = if (formatted != null && formatted.isNotEmpty()) {
+            Log.d("HaasDiag", "injectByCommit: formatted=\"$formatted\"")
+            if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
+        } else {
+            Log.d("HaasDiag", "injectByCommit: formatted is null/empty")
+            raw
+        }
+        val finishOk = connection.finishComposingText()
+        val commitOk = connection.commitText(text, 1)
+        Log.d("HaasDiag", "injectByCommit: finishComposingText=$finishOk commitText=$commitOk text=\"$text\" inputViewShown=$inputViewShown")
+        render(R.string.ime_status_inserted)
+        forceEndSession()
+    }
+
+    private fun injectByClipboardPaste(connection: InputConnection, raw: String, inputViewShown: Boolean) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val originalClip = clipboard.primaryClip
+        val originalItem = originalClip?.getItemAt(0)?.text
+
+        val formatted = VoiceText.format(this, raw)
+        val text = if (formatted != null && formatted.isNotEmpty()) {
+            Log.d("HaasDiag", "injectByClipboardPaste: formatted=\"$formatted\"")
+            if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
+        } else {
+            Log.d("HaasDiag", "injectByClipboardPaste: formatted is null/empty")
+            raw
+        }
+
+        // Set voice text to clipboard, paste, then restore original
+        val clip = ClipData.newPlainText("haas_voice", text)
+        clipboard.setPrimaryClip(clip)
+        val pasteOk = connection.performContextMenuAction(android.R.id.paste)
+        Log.d("HaasDiag", "injectByClipboardPaste: pasteAction=$pasteOk text=\"$text\" inputViewShown=$inputViewShown")
+        render(R.string.ime_status_inserted)
+
+        // Restore original clipboard (best effort)
+        try {
+            if (originalItem != null) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", originalItem))
+            } else {
+                clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", ""))
+            }
+        } catch (_: Exception) {
+            Log.d("HaasDiag", "injectByClipboardPaste: restore failed")
+        }
+        forceEndSession()
     }
 
     private fun undoVoice() {

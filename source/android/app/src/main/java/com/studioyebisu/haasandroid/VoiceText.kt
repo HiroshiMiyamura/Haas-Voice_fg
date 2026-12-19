@@ -19,6 +19,7 @@ internal object VoiceText {
     const val HAPTICS = "haptics"
     const val DROP_PERIOD = "dropPeriod"
     const val WORDS = "words"
+    const val TERMUX_X11_INJECT_MODE = "termux_x11_inject_mode"
 
     fun words(context: Context): Map<String, String> {
         val data = JSONObject(context.voicePrefs.getString(WORDS, "{}") ?: "{}")
