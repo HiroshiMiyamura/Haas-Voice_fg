@@ -341,13 +341,8 @@ class FloatingVoiceService : Service() {
         val injectMode = voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null)
         val clipCopied = VoiceText.copy(this, text)
         val clipError: String? = if (!clipCopied) "clip_copy_failed" else null
-        val injectOk: Boolean?
-        // Call injectResult if injectMode is set (clipboard_and_paste or commit)
         if (injectMode != null) {
             injectResult(text, sessionId, destination)
-            // injectResult logs its own result, but we still capture it here for the summary log
-        } else {
-            injectOk = null
         }
         Log.d("HaasDiag", "FloatingVoiceService.deliverByTermuxX11: sessionId=$sessionId autoClipped=$clipCopied clipError=$clipError injectMode=$injectMode elapsedMs=$elapsedMs recognitionMs=$recognitionMs")
         change(State.Copy(text), 15_000)
