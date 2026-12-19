@@ -475,6 +475,7 @@ class HaasInputMethodService : InputMethodService() {
             sameEditor = (activeTarget != null || currentConnection != null) && isCurrentTarget(currentConnection, activeTarget),
             inputViewShown = isInputViewShown,
             cancelSession = { session.cancel() },
+            connection = currentConnection,
         )
         Log.d("HaasDiag", "commitVoice: action=${action::class.simpleName}")
         val ready = when (action) {
