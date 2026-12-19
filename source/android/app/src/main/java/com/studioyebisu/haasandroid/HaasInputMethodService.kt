@@ -499,16 +499,19 @@ class HaasInputMethodService : InputMethodService() {
             }
             // Fallback: use currentInputConnection directly (termux-x11 path)
             if (currentInputEditorInfo != null) {
-                val originalEditor = activeTarget?.editor ?: state.lastKnownEditor
-                Log.d("HaasDiag", "commitVoice: read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)} origEditorHash=${System.identityHashCode(activeTarget?.editor)}")
+                // Try: recording editor → lastKnownEditor → originalEditorInfo (persists across clear)
+                val originalEditor = activeTarget?.editor
+                    ?: (state.lastKnownEditor ?: (state.originalEditorInfo as? EditorRef))
+                Log.d("HaasDiag", "commitVoice: read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)} origEditorHash=${System.identityHashCode(activeTarget?.editor)} originalEditorInfo=${state.originalEditorInfo != null}")
                 val origPackage = originalEditor?.info?.packageName
                 val origFieldId = originalEditor?.info?.fieldId
                 val curPackage = currentInputEditorInfo?.packageName
                 val curFieldId = currentInputEditorInfo?.fieldId
+                val originalFromPersisted = originalEditor == null && state.originalEditorInfo != null
                 if (origPackage != curPackage || origFieldId != curFieldId) {
                     val fallbackEditor = state.lastKnownEditor
                     val hasFallback = fallbackEditor != null
-                    Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
+                    Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
                     return
                 }
                 Log.d("HaasDiag", "commitVoice: direct fallback using currentInputConnection")
@@ -557,16 +560,19 @@ class HaasInputMethodService : InputMethodService() {
             }
         } else {
             if (currentInputConnection != null) {
-                val originalEditor = target.editor ?: state.lastKnownEditor
-                Log.d("HaasDiag", "commitVoice: no-anchor read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)}")
+                // Try: target.editor → state.lastKnownEditor → state.originalEditorInfo (persists)
+                val originalEditor = target.editor
+                    ?: (state.lastKnownEditor ?: (state.originalEditorInfo as? EditorRef))
+                Log.d("HaasDiag", "commitVoice: no-anchor read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)} originalEditorInfo=${state.originalEditorInfo != null}")
                 val origPackage = originalEditor?.info?.packageName
                 val origFieldId = originalEditor?.info?.fieldId
                 val curPackage = currentInputEditorInfo?.packageName
                 val curFieldId = currentInputEditorInfo?.fieldId
+                val originalFromPersisted = originalEditor == null && state.originalEditorInfo != null
                 if (origPackage != curPackage || origFieldId != curFieldId) {
                     val fallbackEditor = state.lastKnownEditor
                     val hasFallback = fallbackEditor != null
-                    Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
+                    Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
                     forceEndSession()
                     return
                 }

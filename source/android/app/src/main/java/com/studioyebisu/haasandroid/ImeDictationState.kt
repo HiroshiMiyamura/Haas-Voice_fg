@@ -61,6 +61,8 @@ internal class ImeDictationState<T : Any> {
         internal set(value) {
             Log.d("HaasDiag", "ImeDictationState.lastKnownEditor: hash=${System.identityHashCode(value)}")
         }
+    var originalEditorInfo: Any? = null
+        private set
 
     val isUnlocked: Boolean
         get() = screenInteractive && !deviceLocked
@@ -143,12 +145,14 @@ internal class ImeDictationState<T : Any> {
         sessionId++
         undo = null
         lastKnownEditor = null
+        // originalEditorInfo persists as a fallback for commitVoice
         cancelDictation(cancelSession)
     }
 
     fun cancelDictation(cancelSession: () -> Unit): Boolean {
         press = null
         lastKnownEditor = null
+        // originalEditorInfo persists as a fallback for commitVoice
         val wasActive = active != null
         active = null
         if (wasActive) cancelSession()
@@ -165,6 +169,7 @@ internal class ImeDictationState<T : Any> {
         val recording = ImeActiveDictation(target)
         active = recording
         lastKnownEditor = target.editor
+        originalEditorInfo = target.editor
         if (!startSession()) {
             if (active === recording) active = null
             return null
