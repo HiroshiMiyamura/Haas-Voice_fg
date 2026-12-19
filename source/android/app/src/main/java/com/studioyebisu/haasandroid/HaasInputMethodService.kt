@@ -588,16 +588,17 @@ class HaasInputMethodService : InputMethodService() {
         val sameConn = currentInputConnection === connection
         val editorInfo = currentInputEditorInfo
         Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} raw=\"$raw\"")
-        connection.finishComposingText()
+        val finishOk = connection.finishComposingText()
         val formatted = VoiceText.format(this, raw)
-        if (formatted != null && formatted.isNotEmpty()) {
-            val text = if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
-            connection.commitText(text, 1)
-            Log.d("HaasDiag", "commitTextDirectly: formatted text=\"$text\"")
+        val text = if (formatted != null && formatted.isNotEmpty()) {
+            Log.d("HaasDiag", "commitTextDirectly: formatted=\"$formatted\"")
+            if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
         } else {
-            connection.commitText(raw, 1)
-            Log.d("HaasDiag", "commitTextDirectly: raw text=\"$raw\"")
+            Log.d("HaasDiag", "commitTextDirectly: formatted is null/empty")
+            raw
         }
+        val commitOk = connection.commitText(text, 1)
+        Log.d("HaasDiag", "commitTextDirectly: finishComposingText=$finishOk commitText=$commitOk text=\"$text\"")
         render(R.string.ime_status_inserted)
         forceEndSession()
     }
@@ -759,7 +760,13 @@ class HaasInputMethodService : InputMethodService() {
         val target = currentTarget() ?: return
         state.clearUndo()
         cancelDictation()
-        if (isCurrent(target)) action(target.editor.connection)
+        val connection = target.editor.connection
+        val mainThread = Looper.myLooper() == Looper.getMainLooper()
+        val connHash = System.identityHashCode(connection)
+        val sameConn = currentInputConnection === connection
+        val info = currentInputEditorInfo
+        Log.d("HaasDiag", "edit: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${info?.packageName} fieldId=${info?.fieldId} inputType=${info?.inputType} imeOptions=${info?.imeOptions}")
+        if (isCurrent(target)) action(connection)
     }
 
     private fun deleteBackward() {
