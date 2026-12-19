@@ -598,7 +598,6 @@ class HaasInputMethodService : InputMethodService() {
             connection.commitText(raw, 1)
             Log.d("HaasDiag", "commitTextDirectly: raw text=\"$raw\"")
         }
-        connection.requestCursorUpdates(View.TEXT_CONNECTION_MODE_COMPOSING)
         render(R.string.ime_status_inserted)
         forceEndSession()
     }
