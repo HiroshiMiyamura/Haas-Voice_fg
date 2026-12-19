@@ -472,11 +472,26 @@ class HaasInputMethodService : InputMethodService() {
         Log.d("HaasDiag", "commitVoice: raw=\"$raw\" activeTarget=${activeTarget != null} connection=${currentConnection != null} isLiveUnlocked=${isLiveUnlocked()}")
         val action = state.beginCommit(
             raw,
-            sameEditor = (activeTarget != null || currentConnection != null) && isCurrentTarget(currentConnection, activeTarget),
+            sameEditor = activeTarget != null && isCurrent(activeTarget),
             inputViewShown = isInputViewShown,
             cancelSession = { session.cancel() },
-            connection = currentConnection,
         )
+        // When action is Ignore but connection exists, try to re-acquire target
+        if (action is ImeCommitAction.Ignore && currentConnection != null) {
+            Log.d("HaasDiag", "commitVoice: Ignore but connection exists, re-acquiring target")
+            val reAcquired = currentTarget()
+            if (reAcquired != null) {
+                val conn = reAcquired.editor.connection
+                Log.d("HaasDiag", "commitVoice: reAcquired conn=${conn != null}")
+                if (conn != null) {
+                    val committed = batchEdit(conn) { conn.commitText(raw, 1) }
+                    Log.d("HaasDiag", "commitVoice: reAcquired committed=$committed")
+                    forceEndSession()
+                    render(R.string.ime_status_inserted)
+                    return
+                }
+            }
+        }
         Log.d("HaasDiag", "commitVoice: action=${action::class.simpleName}")
         val ready = when (action) {
             ImeCommitAction.Ignore, ImeCommitAction.Deferred -> {

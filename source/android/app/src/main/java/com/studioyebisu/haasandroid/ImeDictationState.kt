@@ -1,7 +1,5 @@
 package com.studioyebisu.haasandroid
 
-import android.view.inputmethod.InputConnection
-
 internal data class ImeTarget<T : Any>(
     val sessionId: Long,
     val editor: T,
@@ -76,13 +74,6 @@ internal class ImeDictationState<T : Any> {
         if (editor == null || !isVisible || !inputViewShown) return null
         if (!allowsImeDictation(inputType, imeOptions)) return null
         return ImeTarget(sessionId, editor, inputType, imeOptions)
-    }
-
-    private fun createTargetFromConnection(
-        connection: InputConnection,
-    ): ImeTarget<T>? {
-        val info = currentInputEditorInfo ?: return null
-        return createTarget(connection, info.inputType, info.imeOptions)
     }
 
     fun isCurrent(
@@ -243,12 +234,8 @@ internal class ImeDictationState<T : Any> {
         sameEditor: Boolean,
         inputViewShown: Boolean = true,
         cancelSession: () -> Unit,
-        connection: InputConnection? = null,
     ): ImeCommitAction<T> {
-        val recording = active ?: connection?.let { conn ->
-            // Re-acquire target from connection when active is null (termux-x11 fallback)
-            createTargetFromConnection(conn)
-        } ?: return ImeCommitAction.Ignore
+        val recording = active ?: return ImeCommitAction.Ignore
         if (!isCurrent(recording.target, sameEditor, inputViewShown)) {
             cancelDictation(cancelSession)
             return ImeCommitAction.EditorChanged
