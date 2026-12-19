@@ -103,7 +103,7 @@ internal class DictationSession(
         }
     }
 
-    private var active: Run? = null
+    var active: Run? = null
 
     fun start(): Boolean {
         if (!deviceUnlocked()) {
