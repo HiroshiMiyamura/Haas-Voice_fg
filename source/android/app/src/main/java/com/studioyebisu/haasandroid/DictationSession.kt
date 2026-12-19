@@ -383,7 +383,7 @@ internal class DictationSession(
         }
         Log.d("HaasDiag", "complete: text=\"$text\" error=$error")
         val wasProcessing = run.processing
-        // Call onResult before clearing active so commitVoice can access target
+        // Call onResult BEFORE clearing active so commitVoice can access target
         if (error == null) onResult(text) else onError(error)
         active = null
         runs.decrementAndGet()
