@@ -69,7 +69,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - name: Check Kotlin Compilation First
-        working-directory: android
+        working-directory: source/android
         run: ./gradlew compileDebugKotlin --continue --stacktrace
 
       - name: Build native library and test
