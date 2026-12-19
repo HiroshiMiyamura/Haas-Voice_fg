@@ -19,6 +19,7 @@ internal object VoiceText {
     const val HAPTICS = "haptics"
     const val DROP_PERIOD = "dropPeriod"
     const val WORDS = "words"
+    const val FLOATING_AUTO_CLIP_MODE = "floating_auto_clip_mode"
     const val FLOATING_TERMUX_X11_MODE = "floating_termux_x11_mode"
     const val TERMUX_X11_INJECT_MODE = "termux_x11_inject_mode"
 
