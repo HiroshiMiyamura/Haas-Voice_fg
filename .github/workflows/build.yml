@@ -68,9 +68,15 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      - name: Generate Gradle wrapper
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+          build-file: "source/android/build.gradle.kts"
+
       - name: Check Kotlin Compilation First
         working-directory: source/android
-        run: ./gradlew compileDebugKotlin --continue --stacktrace
+        run: gradle --no-daemon compileDebugKotlin --continue --stacktrace
 
       - name: Build native library and test
         working-directory: source
@@ -85,10 +91,6 @@ jobs:
           ls -la "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
           python tools/build_android_native.py
 
-      - name: Build APK with Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.11.1"
       - name: Assemble debug APK
         working-directory: source/android
         run: gradle --no-daemon --max-workers=4 :app:assembleDebug
