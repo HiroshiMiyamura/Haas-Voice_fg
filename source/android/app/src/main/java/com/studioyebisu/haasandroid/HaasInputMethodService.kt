@@ -484,10 +484,14 @@ class HaasInputMethodService : InputMethodService() {
                 val conn = reAcquired.editor.connection
                 Log.d("HaasDiag", "commitVoice: reAcquired conn=${conn != null}")
                 if (conn != null) {
-                    val committed = batchEdit(conn) { conn.commitText(raw, 1) }
+                    val formatted = VoiceText.format(this, raw)
+                    val text = if (allowsNewline(reAcquired.editor.info)) formatted else formatted.lineSequence().joinToString(" ")
+                    Log.d("HaasDiag", "commitVoice: reAcquired text=\"$text\"")
+                    val committed = batchEdit(conn) { conn.commitText(text, 1) }
                     Log.d("HaasDiag", "commitVoice: reAcquired committed=$committed")
-                    forceEndSession()
+                    state.clearUndo()
                     render(R.string.ime_status_inserted)
+                    forceEndSession()
                     return
                 }
             }
@@ -498,6 +502,7 @@ class HaasInputMethodService : InputMethodService() {
                 Log.d("HaasDiag", "commitVoice: skipping action=$action activeTarget=${activeTarget != null} connection=${currentConnection != null}")
                 // Force end session even if commit is skipped
                 forceEndSession()
+                render(R.string.ime_status_no_voice)
                 return
             }
             ImeCommitAction.EditorChanged -> {
@@ -570,7 +575,11 @@ class HaasInputMethodService : InputMethodService() {
         Log.d("HaasDiag", "forceEndSession: session.end")
         session.finish()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
-        render()
+    }
+
+    private fun forceEndSessionWithStatus(statusId: Int) {
+        forceEndSession()
+        render(statusId)
     }
 
     private fun undoVoice() {
