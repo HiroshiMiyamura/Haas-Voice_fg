@@ -511,8 +511,13 @@ class HaasInputMethodService : InputMethodService() {
                 if (origPackage != curPackage || origFieldId != curFieldId) {
                     val fallbackEditor = state.lastKnownEditor
                     val hasFallback = fallbackEditor != null
-                    Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
-                    return
+                    // When persisted editor info exists but doesn't match current, try current editor if it supports dictation
+                    if (originalFromPersisted && allowsDictation(currentInputEditorInfo)) {
+                        Log.d("HaasDiag", "commitVoice: persisted origPkg=$origPackage curPkg=$curPackage curField=$curFieldId, trying current editor")
+                    } else {
+                        Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
+                        return
+                    }
                 }
                 Log.d("HaasDiag", "commitVoice: direct fallback using currentInputConnection")
                 commitTextDirectly(currentConnection!!, raw)
@@ -572,9 +577,14 @@ class HaasInputMethodService : InputMethodService() {
                 if (origPackage != curPackage || origFieldId != curFieldId) {
                     val fallbackEditor = state.lastKnownEditor
                     val hasFallback = fallbackEditor != null
-                    Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
-                    forceEndSession()
-                    return
+                    // When persisted editor info exists but doesn't match current, try current editor if it supports dictation
+                    if (originalFromPersisted && allowsDictation(currentInputEditorInfo)) {
+                        Log.d("HaasDiag", "commitVoice: (no-anchor) persisted origPkg=$origPackage curPkg=$curPackage curField=$curFieldId, trying current editor")
+                    } else {
+                        Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
+                        forceEndSession()
+                        return
+                    }
                 }
                 Log.d("HaasDiag", "commitVoice: no anchor but connection exists, re-acquiring target")
                 val reAcquired = currentTarget()

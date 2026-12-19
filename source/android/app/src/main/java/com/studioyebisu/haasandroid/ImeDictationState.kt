@@ -59,6 +59,10 @@ internal class ImeDictationState<T : Any> {
         private set
     var lastKnownEditor: T? = null
         internal set(value) {
+            if (value == null) {
+                val trace = Thread.currentThread().stackTrace.dropWhile { it.className.contains("ImeDictationState") }.firstOrNull()
+                Log.d("HaasDiag", "ImeDictationState.lastKnownEditor: CLEARED by ${trace?.className}.${trace?.methodName}:${trace?.lineNumber}")
+            }
             Log.d("HaasDiag", "ImeDictationState.lastKnownEditor: hash=${System.identityHashCode(value)}")
         }
     var originalEditorInfo: Any? = null
