@@ -540,10 +540,6 @@ class HaasInputMethodService : InputMethodService() {
         render()
     }
 
-        if (isCurrent(target)) state.recordUndo(target, anchor, text)
-        render(R.string.ime_status_inserted)
-    }
-
     private fun undoVoice() {
         clearPendingAnchor()
         val last = state.takeUndo { session.cancel() } ?: return
