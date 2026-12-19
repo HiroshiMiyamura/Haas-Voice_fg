@@ -435,7 +435,7 @@ class HaasInputMethodService : InputMethodService() {
                     sameEditor = sameEditor(target.editor) && isLiveUnlocked(),
                     inputViewShown = isInputViewShown,
                     readSnapshot = { snapshot(target.editor.connection) },
-                    cancelSession = if (isVirtualDisplay) {} else { session.cancel() },
+                    cancelSession = { if (!isVirtualDisplay) session.cancel() },
                 )
             } catch (e: Exception) {
                 false
