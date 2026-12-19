@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.app.Dialog
+import android.util.Log
 import android.view.ContextThemeWrapper
 import android.widget.Toast
 import android.content.BroadcastReceiver
