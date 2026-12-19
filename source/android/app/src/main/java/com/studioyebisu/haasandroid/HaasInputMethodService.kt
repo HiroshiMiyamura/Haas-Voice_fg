@@ -468,17 +468,20 @@ class HaasInputMethodService : InputMethodService() {
 
     private fun commitVoice(raw: String) {
         val activeTarget = state.active?.target
-        Log.d("HaasDiag", "commitVoice: raw=\"$raw\" activeTarget=${activeTarget != null} isLiveUnlocked=${isLiveUnlocked()}")
+        val currentConnection = currentInputConnection
+        Log.d("HaasDiag", "commitVoice: raw=\"$raw\" activeTarget=${activeTarget != null} connection=${currentConnection != null} isLiveUnlocked=${isLiveUnlocked()}")
         val action = state.beginCommit(
             raw,
-            sameEditor = activeTarget != null && isCurrent(activeTarget),
+            sameEditor = (activeTarget != null || currentConnection != null) && isCurrentTarget(currentConnection, activeTarget),
             inputViewShown = isInputViewShown,
             cancelSession = { session.cancel() },
         )
         Log.d("HaasDiag", "commitVoice: action=${action::class.simpleName}")
         val ready = when (action) {
             ImeCommitAction.Ignore, ImeCommitAction.Deferred -> {
-                Log.d("HaasDiag", "commitVoice: skipping action=$action")
+                Log.d("HaasDiag", "commitVoice: skipping action=$action activeTarget=${activeTarget != null} connection=${currentConnection != null}")
+                // Force end session even if commit is skipped
+                forceEndSession()
                 return
             }
             ImeCommitAction.EditorChanged -> {
@@ -486,6 +489,7 @@ class HaasInputMethodService : InputMethodService() {
                 inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
                 render(R.string.ime_status_editor_changed)
                 Log.d("HaasDiag", "commitVoice: EditorChanged")
+                forceEndSession()
                 return
             }
             is ImeCommitAction.Ready -> action
@@ -499,6 +503,7 @@ class HaasInputMethodService : InputMethodService() {
         if (text.isBlank()) {
             Log.d("HaasDiag", "commitVoice: text.isBlank()")
             render(R.string.ime_status_no_voice)
+            forceEndSession()
             return
         }
 
@@ -506,11 +511,13 @@ class HaasInputMethodService : InputMethodService() {
         if (anchor != null) {
             if (anchor.start > Int.MAX_VALUE - text.length || snapshot(connection) != anchor || !isCurrent(target)) {
                 render(R.string.ime_status_editor_changed)
+                forceEndSession()
                 return
             }
         } else {
             if (!isCurrent(target)) {
                 render(R.string.ime_status_editor_changed)
+                forceEndSession()
                 return
             }
         }
@@ -521,8 +528,17 @@ class HaasInputMethodService : InputMethodService() {
         }
         if (!committed) {
             render(R.string.ime_status_insert_failed)
-            return
         }
+        forceEndSession()
+        render(R.string.ime_status_inserted)
+    }
+
+    private fun forceEndSession() {
+        Log.d("HaasDiag", "forceEndSession: session.end")
+        session.finish()
+        inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
+        render()
+    }
 
         if (isCurrent(target)) state.recordUndo(target, anchor, text)
         render(R.string.ime_status_inserted)
@@ -607,6 +623,11 @@ class HaasInputMethodService : InputMethodService() {
 
     private fun isCurrent(target: ImeTarget<EditorRef>): Boolean =
         isLiveUnlocked() && state.isCurrent(target, sameEditor(target.editor), isInputViewShown)
+
+    private fun isCurrentTarget(connection: InputConnection?, target: ImeTarget<EditorRef>?): Boolean {
+        if (connection == null || target == null) return false
+        return isLiveUnlocked() && currentInputConnection === target.editor.connection
+    }
 
     private fun sameEditor(editor: EditorRef): Boolean =
         currentInputEditorInfo === editor.info && currentInputConnection === editor.connection &&

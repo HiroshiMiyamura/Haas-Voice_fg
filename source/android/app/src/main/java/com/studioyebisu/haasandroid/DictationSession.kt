@@ -382,11 +382,20 @@ internal class DictationSession(
             return
         }
         Log.d("HaasDiag", "complete: text=\"$text\" error=$error")
+        // Capture active state before clearing to pass to onResult
+        val wasProcessing = run.processing
+        val wasLocked = deviceUnlocked()
         active = null
         runs.decrementAndGet()
         main.remove(run.timeout)
         main.remove(run.checkLock)
+        // Ensure session is always ended even on commit failure
         if (error == null) onResult(text) else onError(error)
+        main.post(Runnable {
+            if (wasProcessing) {
+                Log.d("HaasDiag", "complete: cleaning up after processing")
+            }
+        })
     }
 
     private class HandlerMain : DictationMain {
