@@ -95,7 +95,8 @@ internal class DictationSession(
             }
         }
 
-        fun abort() {
+        fun abort(who: String = "unknown") {
+            Log.d("HaasDiag", "abort called by=$who stop=${stop.get()} aborted=${aborted.get()} processing=$processing stack=${Thread.currentThread().stackTrace.take(5).joinToString("\n  ")}")
             aborted.set(true)
             stop.set(true)
             discardAudio()
@@ -132,7 +133,7 @@ internal class DictationSession(
             while (run.started.not() && run.openFailed == null && run.stop.get().not()) {
                 if (SystemClock.uptimeMillis() >= deadline) {
                     Log.d("HaasDiag", "start: false=openTimeout")
-                    run.abort()
+                    run.abort("openTimeout")
                     return false
                 }
                 Thread.sleep(1)
@@ -144,11 +145,11 @@ internal class DictationSession(
         } catch (_: RejectedExecutionException) {
             micInUse.set(false)
             Log.d("HaasDiag", "start: false=captureRejected")
-            run.abort()
+            run.abort("captureRejected")
             return false
         }
         if (openFailed != null) {
-            run.abort()
+            run.abort("captureRejected")
             Log.d("HaasDiag", "start: false=openFailed=$openFailed")
             return false
         }
@@ -162,7 +163,7 @@ internal class DictationSession(
         runs.decrementAndGet()
         main.remove(run.timeout)
         main.remove(run.checkLock)
-        run.abort()
+        run.abort("rollback")
         return true
     }
 
@@ -176,7 +177,7 @@ internal class DictationSession(
         runs.decrementAndGet()
         main.remove(run.timeout)
         main.remove(run.checkLock)
-        run.abort()
+        run.abort("rollback")
     }
 
     private fun watchLock(run: Run) {
@@ -240,7 +241,7 @@ internal class DictationSession(
             return
         }
         if (captureError != null) {
-            run.abort()
+            run.abort("captureRejected")
             Log.d("HaasDiag", "capture: complete error=$captureError")
             main.post(Runnable { complete(run, error = captureError) })
             return
@@ -277,6 +278,7 @@ internal class DictationSession(
             val requested = minOf(frame.size - filled, MAX_SAMPLES - total, drainBudget)
             val count = if (draining) input.readBuffered(frame, filled, requested)
                 else input.read(frame, filled, requested)
+            Log.d("HaasDiag", "readAudio: draining=$draining stop=${run.stop.get()} aborted=${run.aborted.get()} read=$count requested=$requested total=$total")
             check(count in 0..requested)
             if (count == 0) {
                 if (draining) break
@@ -295,6 +297,7 @@ internal class DictationSession(
                 }
             }
         }
+        Log.d("HaasDiag", "readAudio: exit total=$total aborted=${run.aborted.get()}")
         if (!run.aborted.get() && filled > 0) segments.append(frame, filled)
     }
 
