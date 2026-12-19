@@ -107,42 +107,6 @@ internal class DictationSession(
     val isActive: Boolean
         get() = active != null
 
-    private inner class Run {
-        val timeout = Runnable { beginProcessing(this) }
-        val checkLock = Runnable { watchLock(this) }
-        val stop = AtomicBoolean()
-        val aborted = AtomicBoolean()
-        val audio = ConcurrentLinkedQueue<ShortArray>()
-        val text = StringBuilder()
-        val meterPending = AtomicBoolean()
-        @Volatile
-        var openFailed: String? = null
-        @Volatile
-        var started = false
-        var processing = false
-        var ready = false
-
-        @Volatile
-        var meter = Meter(0f, 0f)
-
-        @Volatile
-        var inferenceError: String? = null
-
-        fun discardAudio() {
-            while (true) {
-                val samples = audio.poll() ?: return
-                inferenceBudget.release(samples.size)
-            }
-        }
-
-        fun abort(who: String = "unknown") {
-            Log.d("HaasDiag", "abort called by=$who stop=${stop.get()} aborted=${aborted.get()} processing=$processing stack=${Thread.currentThread().stackTrace.take(5).joinToString("\n  ")}")
-            aborted.set(true)
-            stop.set(true)
-            discardAudio()
-        }
-    }
-
     fun start(): Boolean {
         if (!deviceUnlocked()) {
             Log.d("HaasDiag", "start: false=deviceUnlocked")
