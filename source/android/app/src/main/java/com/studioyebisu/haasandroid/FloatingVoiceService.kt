@@ -305,6 +305,8 @@ class FloatingVoiceService : Service() {
         val destination = (state as? State.Processing)?.destination ?: return
         val text = VoiceText.format(this, raw)
         if (text.isBlank()) return notice("聞き取れませんでした")
+        // Auto-clipboard: store text immediately on main thread (default ON, clipboard_only mode)
+        autoClipText(text)
         // Termux:X11 mode: commit via clipboard as primary path
         if (voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)) {
             deliverByTermuxX11(text, recognitionMs, destination)
@@ -339,6 +341,15 @@ class FloatingVoiceService : Service() {
         val error: String? = if (!clipCopied) "clip_copy_failed" else null
         Log.d("HaasDiag", "FloatingVoiceService.deliverByTermuxX11: sessionId=$sessionId state=COPIED clipCopied=$clipCopied elapsedMs=$elapsedMs recognitionMs=$recognitionMs error=$error")
         change(State.Copy(text), 15_000)
+    }
+
+    /** Auto-store text to clipboard on inference completion (default ON, clipboard_only mode).
+     *  Runs on main thread immediately after complete(): before cleaning up. */
+    private fun autoClipText(text: String) {
+        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_CLIP_MODE, "clipboard_only")
+        if (mode != "clipboard_only" && mode != "clipboard_and_paste") return
+        val ok = VoiceText.copy(this, text)
+        Log.d("HaasDiag", "FloatingVoiceService.autoClipText: text=\"$text\" mode=$mode autoClipped=$ok")
     }
 
     private fun undo(success: State.Success) {
