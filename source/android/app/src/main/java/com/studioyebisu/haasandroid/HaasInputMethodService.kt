@@ -428,22 +428,23 @@ class HaasInputMethodService : InputMethodService() {
             pendingAnchorTask = null
             val inputType = target.editor.info.inputType
             val connAlive = target.editor.connection != null && currentInputConnection != null
+            val isVirtualDisplay = isVirtualDisplayEnvironment() && inputType == 0
             val ok = try {
                 state.captureAnchor(
                     recording,
                     sameEditor = sameEditor(target.editor) && isLiveUnlocked(),
                     inputViewShown = isInputViewShown,
                     readSnapshot = { snapshot(target.editor.connection) },
-                    cancelSession = { session.cancel() },
+                    cancelSession = if (isVirtualDisplay) {} else { session.cancel() },
                 )
             } catch (e: Exception) {
                 false
             }
-            Log.d("HaasDiag", "captureAnchor: ok=$ok type=$inputType conn=$connAlive inputTypeHex=${String.format("%08x", inputType)}")
+            Log.d("HaasDiag", "captureAnchor: ok=$ok type=$inputType conn=$connAlive isVirtualDisplay=$isVirtualDisplay")
             inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
             if (ok) {
                 render()
-            } else if (isVirtualDisplayEnvironment() && inputType == 0) {
+            } else if (isVirtualDisplay) {
                 Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, skipping error render")
                 render()
             } else {
