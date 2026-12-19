@@ -515,6 +515,23 @@ class HaasInputMethodService : InputMethodService() {
                 return
             }
         } else {
+            if (currentInputConnection != null) {
+                Log.d("HaasDiag", "commitVoice: no anchor but connection exists, re-acquiring target")
+                val reAcquired = currentTarget()
+                if (reAcquired != null) {
+                    val reAcquiredConnection = reAcquired.editor.connection
+                    Log.d("HaasDiag", "commitVoice: reAcquired connection=${reAcquiredConnection != null}")
+                    if (reAcquiredConnection != null) {
+                        val committed = batchEdit(reAcquiredConnection) {
+                            reAcquiredConnection.commitText(text, 1)
+                        }
+                        Log.d("HaasDiag", "commitVoice: reAcquired committed=$committed")
+                        render(R.string.ime_status_inserted)
+                        forceEndSession()
+                        return
+                    }
+                }
+            }
             if (!isCurrent(target)) {
                 render(R.string.ime_status_editor_changed)
                 forceEndSession()
