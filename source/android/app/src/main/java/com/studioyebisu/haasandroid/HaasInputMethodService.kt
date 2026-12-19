@@ -84,14 +84,12 @@ class HaasInputMethodService : InputMethodService() {
     private val dictationToggleReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != HaasInputMethodService.ACTION_TOGGLE_DICTATION) return
-            Log.d("HaasDiag", "dictationToggleReceiver: canInteract=${canInteract()} active=${state.active != null} isVirtualDisplay=${isVirtualDisplayEnvironment()} inputType=${currentInputEditorInfo?.inputType}")
-            if (!canInteract()) return
-            if (state.active == null) {
-                Log.d("HaasDiag", "dictationToggleReceiver: startDictation activeRun=${state.active != null} stop=${state.active?.processing}")
-                startDictation()
-            } else {
-                Log.d("HaasDiag", "dictationToggleReceiver: finish activeRun=${state.active != null} processing=${state.active?.processing}")
+            Log.d("HaasDiag", "dictationToggleReceiver: canInteract=${canInteract()} active=${state.active != null} processing=${state.active?.processing} isVirtualDisplay=${isVirtualDisplayEnvironment()} inputType=${currentInputEditorInfo?.inputType}")
+            if (state.active != null) {
+                Log.d("HaasDiag", "dictationToggleReceiver: finish activeRun=${state.active != null} processing=${state.active?.processing} canInteract=${canInteract()}")
                 session.finish()
+            } else {
+                Log.d("HaasDiag", "dictationToggleReceiver: noActive activeRun=${state.active != null} canInteract=${canInteract()}")
             }
         }
     }

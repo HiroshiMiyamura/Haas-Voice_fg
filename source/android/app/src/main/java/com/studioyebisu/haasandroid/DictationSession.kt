@@ -273,6 +273,7 @@ internal class DictationSession(
         var filled = 0
         var total = 0
         var nextMeter = FRAME_SAMPLES
+        var zeroCount = 0
         var drainBudget = AudioCapture.SAMPLE_RATE / 2
         while (!run.aborted.get() && total < MAX_SAMPLES && drainBudget > 0) {
             val draining = run.stop.get()
@@ -282,9 +283,15 @@ internal class DictationSession(
             check(count in 0..requested)
             if (count == 0) {
                 if (draining) break
+                zeroCount += 1
+                if (zeroCount > 100) {
+                    Log.d("HaasDiag", "readAudio: exit zeroSamples count=$total")
+                    break
+                }
                 Thread.sleep(8)
                 continue
             }
+            zeroCount = 0
             if (draining) drainBudget -= count
             filled += count
             total += count
@@ -297,7 +304,7 @@ internal class DictationSession(
                 }
             }
         }
-        Log.d("HaasDiag", "readAudio: exit total=$total aborted=${run.aborted.get()}")
+        Log.d("HaasDiag", "readAudio: exit total=$total")
         if (!run.aborted.get() && filled > 0) segments.append(frame, filled)
     }
 
