@@ -583,11 +583,22 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     private fun commitTextDirectly(connection: InputConnection, raw: String) {
+        val mainThread = Looper.myLooper() == Looper.getMainLooper()
+        val connHash = System.identityHashCode(connection)
+        val sameConn = currentInputConnection === connection
+        val editorInfo = currentInputEditorInfo
+        Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} raw=\"$raw\"")
+        connection.finishComposingText()
         val formatted = VoiceText.format(this, raw)
-        val text = if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
-        Log.d("HaasDiag", "commitTextDirectly: text=\"$text\"")
-        val committed = batchEdit(connection) { connection.commitText(text, 1) }
-        Log.d("HaasDiag", "commitTextDirectly: committed=$committed")
+        if (formatted != null && formatted.isNotEmpty()) {
+            val text = if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
+            connection.commitText(text, 1)
+            Log.d("HaasDiag", "commitTextDirectly: formatted text=\"$text\"")
+        } else {
+            connection.commitText(raw, 1)
+            Log.d("HaasDiag", "commitTextDirectly: raw text=\"$raw\"")
+        }
+        connection.requestCursorUpdates(View.TEXT_CONNECTION_MODE_COMPOSING)
         render(R.string.ime_status_inserted)
         forceEndSession()
     }
