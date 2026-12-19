@@ -491,6 +491,15 @@ class HaasInputMethodService : InputMethodService() {
             }
             // Fallback: use currentInputConnection directly (termux-x11 path)
             if (currentInputEditorInfo != null) {
+                val originalEditor = activeTarget?.editor
+                val origPackage = originalEditor?.info?.packageName
+                val origFieldId = originalEditor?.info?.fieldId
+                val curPackage = currentInputEditorInfo?.packageName
+                val curFieldId = currentInputEditorInfo?.fieldId
+                if (origPackage != curPackage || origFieldId != curFieldId) {
+                    Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId, skipping")
+                    return
+                }
                 Log.d("HaasDiag", "commitVoice: direct fallback using currentInputConnection")
                 commitTextDirectly(currentConnection!!, raw)
                 return
@@ -537,6 +546,16 @@ class HaasInputMethodService : InputMethodService() {
             }
         } else {
             if (currentInputConnection != null) {
+                val originalEditor = target.editor
+                val origPackage = originalEditor.info?.packageName
+                val origFieldId = originalEditor.info?.fieldId
+                val curPackage = currentInputEditorInfo?.packageName
+                val curFieldId = currentInputEditorInfo?.fieldId
+                if (origPackage != curPackage || origFieldId != curFieldId) {
+                    Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId, skipping")
+                    forceEndSession()
+                    return
+                }
                 Log.d("HaasDiag", "commitVoice: no anchor but connection exists, re-acquiring target")
                 val reAcquired = currentTarget()
                 if (reAcquired != null) {
