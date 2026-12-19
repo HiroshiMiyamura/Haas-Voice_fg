@@ -663,7 +663,7 @@ class HaasInputMethodService : InputMethodService() {
 
         // Termux:X11 test injection mode (flag: VoiceText.TERMUX_X11_INJECT_MODE = "commit" or "clipboard_paste")
         val isTermuxX11 = editorInfo?.packageName == "com.termux.x11"
-        val injectMode = if (isTermuxX11) voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) else null
+        val injectMode = if (isTermuxX11) (voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) ?: "clipboard_paste") else null
         Log.d("HaasDiag", "commitTextDirectly: isTermuxX11=$isTermuxX11 injectMode=$injectMode inputViewShown=$inputViewShownAtCommit")
 
         if (isTermuxX11 && injectMode != null) {
@@ -730,23 +730,27 @@ class HaasInputMethodService : InputMethodService() {
             raw
         }
 
-        // Set voice text to clipboard, paste, then restore original
+        // Set voice text to clipboard, paste, then restore original after delay
+        // (Termux:X11 reads clipboard asynchronously)
         val clip = ClipData.newPlainText("haas_voice", text)
         clipboard.setPrimaryClip(clip)
         val pasteOk = connection.performContextMenuAction(android.R.id.paste)
         Log.d("HaasDiag", "injectByClipboardPaste: pasteAction=$pasteOk text=\"$text\" inputViewShown=$inputViewShown")
         render(R.string.ime_status_inserted)
 
-        // Restore original clipboard (best effort)
-        try {
-            if (originalItem != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", originalItem))
-            } else {
-                clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", ""))
+        // Restore original clipboard after 500ms delay (non-blocking)
+        mainHandler.postDelayed({
+            try {
+                if (originalItem != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", originalItem))
+                } else {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", ""))
+                }
+                Log.d("HaasDiag", "injectByClipboardPaste: clipboard restored (delayed 500ms)")
+            } catch (_: Exception) {
+                Log.d("HaasDiag", "injectByClipboardPaste: delayed restore failed")
             }
-        } catch (_: Exception) {
-            Log.d("HaasDiag", "injectByClipboardPaste: restore failed")
-        }
+        }, 500)
         forceEndSession()
     }
 
