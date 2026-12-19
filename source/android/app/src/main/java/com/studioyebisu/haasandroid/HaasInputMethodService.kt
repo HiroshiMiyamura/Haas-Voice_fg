@@ -267,11 +267,19 @@ class HaasInputMethodService : InputMethodService() {
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
-        clearPendingAnchor()
-        emojiState.close()
-        state.onStartInput(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1) {
-            Log.d("HaasDiag", "onStartInput: cancel active=${state.active != null}")
-            session.cancel()
+        // Don't clear recording when returning to the original app (Termux:X11)
+        val originalPkg = (state.originalEditorInfo as? EditorRef)?.info?.packageName
+        val curPkg = info?.packageName
+        Log.d("HaasDiag", "onStartInput: curPkg=$curPkg originalPkg=$originalPkg matching=${curPkg == originalPkg}")
+        if (curPkg != originalPkg) {
+            clearPendingAnchor()
+            emojiState.close()
+            state.onStartInput(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1) {
+                Log.d("HaasDiag", "onStartInput: cancel active=${state.active != null}")
+                session.cancel()
+            }
+        } else {
+            Log.d("HaasDiag", "onStartInput: matching editor, keeping recording for commit")
         }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
@@ -280,14 +288,22 @@ class HaasInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        clearPendingAnchor()
-        emojiState.close()
-        state.onStartInputView(
-            info?.initialSelStart ?: -1,
-            info?.initialSelEnd ?: -1,
-            isScreenInteractive(),
-            isKeyguardLocked(),
-        ) { session.cancel() }
+        val originalPkg = (state.originalEditorInfo as? EditorRef)?.info?.packageName
+        val curPkg = info?.packageName
+        Log.d("HaasDiag", "onStartInputView: curPkg=$curPkg originalPkg=$originalPkg matching=${curPkg == originalPkg}")
+        if (curPkg != originalPkg) {
+            clearPendingAnchor()
+            emojiState.close()
+            state.onStartInputView(
+                info?.initialSelStart ?: -1,
+                info?.initialSelEnd ?: -1,
+                isScreenInteractive(),
+                isKeyguardLocked(),
+            ) { session.cancel() }
+        } else {
+            Log.d("HaasDiag", "onStartInputView: matching editor, keeping recording for commit")
+            emojiState.close()
+        }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -477,7 +493,9 @@ class HaasInputMethodService : InputMethodService() {
     private fun commitVoice(raw: String) {
         val activeTarget = state.active?.target
         val currentConnection = currentInputConnection
-        Log.d("HaasDiag", "commitVoice: raw=\"$raw\" activeTarget=${activeTarget != null} connection=${currentConnection != null} isLiveUnlocked=${isLiveUnlocked()}")
+        val isInputViewShownAtCommit = isInputViewShown()
+        val isLiveUnlockedAtCommit = isLiveUnlocked()
+        Log.d("HaasDiag", "commitVoice: raw=\"$raw\" activeTarget=${activeTarget != null} connection=${currentConnection != null} isLiveUnlocked=$isLiveUnlockedAtCommit isInputViewShownAtCommit=$isInputViewShownAtCommit currentPkg=${currentInputEditorInfo?.packageName} inputType=${currentInputEditorInfo?.inputType}")
         val action = state.beginCommit(
             raw,
             sameEditor = activeTarget != null && isCurrent(activeTarget),
@@ -636,7 +654,8 @@ class HaasInputMethodService : InputMethodService() {
         val connHash = System.identityHashCode(connection)
         val sameConn = currentInputConnection === connection
         val editorInfo = currentInputEditorInfo
-        Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} raw=\"$raw\"")
+        val inputViewShownAtCommit = isInputViewShown()
+        Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} inputType=${editorInfo?.inputType} isInputViewShown=$inputViewShownAtCommit raw=\"$raw\"")
         val finishOk = connection.finishComposingText()
         val formatted = VoiceText.format(this, raw)
         val text = if (formatted != null && formatted.isNotEmpty()) {
