@@ -419,6 +419,7 @@ class HaasInputMethodService : InputMethodService() {
         Log.d("HaasDiag", "startDictation: target active=${state.active != null} inputViewShown=$isInputViewShown")
         emojiState.close()
         // Store editor reference before startDictation so it survives even when recording is null
+        Log.d("HaasDiag", "commitVoice: storing editor hash=${System.identityHashCode(target.editor)} package=${target.editor.info.packageName}")
         state.lastKnownEditor = target.editor
         val recording = state.startDictation(
             target,
@@ -462,7 +463,7 @@ class HaasInputMethodService : InputMethodService() {
                 Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, storing editor for commit fallback")
                 render()
             } else if (state.lastKnownEditor == null && recordingEditor != null) {
-                Log.d("HaasDiag", "captureAnchor: editor cleared by UI, stored recording.editor=$recordingEditor")
+                Log.d("HaasDiag", "captureAnchor: editor cleared by UI, storing recording.editor hash=${System.identityHashCode(recordingEditor)} package=${recordingEditor.info.packageName}")
                 state.lastKnownEditor = recordingEditor
                 render()
             } else {
@@ -499,12 +500,15 @@ class HaasInputMethodService : InputMethodService() {
             // Fallback: use currentInputConnection directly (termux-x11 path)
             if (currentInputEditorInfo != null) {
                 val originalEditor = activeTarget?.editor ?: state.lastKnownEditor
+                Log.d("HaasDiag", "commitVoice: read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)} origEditorHash=${System.identityHashCode(activeTarget?.editor)}")
                 val origPackage = originalEditor?.info?.packageName
                 val origFieldId = originalEditor?.info?.fieldId
                 val curPackage = currentInputEditorInfo?.packageName
                 val curFieldId = currentInputEditorInfo?.fieldId
                 if (origPackage != curPackage || origFieldId != curFieldId) {
-                    Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId, skipping")
+                    val fallbackEditor = state.lastKnownEditor
+                    val hasFallback = fallbackEditor != null
+                    Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
                     return
                 }
                 Log.d("HaasDiag", "commitVoice: direct fallback using currentInputConnection")
@@ -554,12 +558,15 @@ class HaasInputMethodService : InputMethodService() {
         } else {
             if (currentInputConnection != null) {
                 val originalEditor = target.editor ?: state.lastKnownEditor
+                Log.d("HaasDiag", "commitVoice: no-anchor read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)}")
                 val origPackage = originalEditor?.info?.packageName
                 val origFieldId = originalEditor?.info?.fieldId
                 val curPackage = currentInputEditorInfo?.packageName
                 val curFieldId = currentInputEditorInfo?.fieldId
                 if (origPackage != curPackage || origFieldId != curFieldId) {
-                    Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId, skipping")
+                    val fallbackEditor = state.lastKnownEditor
+                    val hasFallback = fallbackEditor != null
+                    Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
                     forceEndSession()
                     return
                 }

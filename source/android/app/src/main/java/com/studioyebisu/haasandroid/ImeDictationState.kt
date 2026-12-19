@@ -56,7 +56,9 @@ internal class ImeDictationState<T : Any> {
     var press: ImePress<T>? = null
         private set
     var lastKnownEditor: T? = null
-        internal set
+        internal set(value) {
+            Log.d("HaasDiag", "ImeDictationState.lastKnownEditor: hash=${System.identityHashCode(value)}")
+        }
 
     val isUnlocked: Boolean
         get() = screenInteractive && !deviceLocked
