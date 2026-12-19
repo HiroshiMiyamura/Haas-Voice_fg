@@ -423,7 +423,6 @@ class HaasInputMethodService : InputMethodService() {
             sameEditor = sameEditor(target.editor),
             inputViewShown = isInputViewShown,
             startSession = { session.start() },
-            editor = target.editor,
         ) ?: run {
             Log.d("HaasDiag", "startDictation: state.startDictation returned null — sameEditor=${sameEditor(target.editor)} isCurrent=${state.isCurrent(target, sameEditor(target.editor), isInputViewShown)}")
             if (session.rollback()) {

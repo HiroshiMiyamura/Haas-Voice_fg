@@ -56,7 +56,7 @@ internal class ImeDictationState<T : Any> {
     var press: ImePress<T>? = null
         private set
     var lastKnownEditor: T? = null
-        private set
+        internal set
 
     val isUnlocked: Boolean
         get() = screenInteractive && !deviceLocked
