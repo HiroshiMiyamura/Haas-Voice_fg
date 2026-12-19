@@ -365,6 +365,8 @@ class FloatingVoiceService : Service() {
     private fun injectResult(text: String, sessionId: String, destination: Destination) {
         val mode = voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) ?: return
         val target = (destination as? Destination.Editable)?.target ?: return
+        // connection() requires API 33+, check before calling to avoid API-level warnings-as-errors
+        if (Build.VERSION.SDK_INT < 33) return
         val conn = target.owner.connection(target.stamp.session) ?: return
         val clipError: String? = null
         val pasteOk = when (mode) {
