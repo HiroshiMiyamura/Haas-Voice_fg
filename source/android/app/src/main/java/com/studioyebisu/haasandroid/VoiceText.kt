@@ -21,6 +21,11 @@ internal object VoiceText {
     const val WORDS = "words"
     const val TERMUX_X11_INJECT_MODE = "termux_x11_inject_mode"
     const val FLOATING_TERMUX_X11_MODE = "floating_termux_x11_mode"
+    const val FLOATING_AUTO_CLIP_MODE = "floating_auto_clip_mode"
+
+    // injectResult modes for clipboard_and_paste path
+    const val INJECT_COMMIT = "commit"
+    const val INJECT_CLIPBOARD_PASTE = "clipboard_paste"
 
     fun words(context: Context): Map<String, String> {
         val data = JSONObject(context.voicePrefs.getString(WORDS, "{}") ?: "{}")
@@ -54,5 +59,66 @@ internal object VoiceText {
         } catch (_: RuntimeException) {
             false
         }
+    }
+
+    /**
+     * Inject recognized text into an InputConnection.
+     * Used by injectResult when clipboard_and_paste mode requires actual paste.
+     */
+    internal fun injectViaInputConnection(
+        connection: android.view.inputmethod.InputConnection,
+        text: String,
+    ): Boolean {
+        return try {
+            connection.finishComposingText()
+            connection.commitText(text, 1)
+            true
+        } catch (_: RuntimeException) {
+            false
+        }
+    }
+
+    /**
+     * Inject text via clipboard + paste, suitable for Termux:X11 environments.
+     * Saves original clipboard, sets voice text, attempts paste.
+     * Returns true if clipboard was set successfully (paste may still fail).
+     */
+    internal fun injectViaClipboardPaste(
+        context: Context,
+        connection: android.view.inputmethod.InputConnection,
+        text: String,
+    ): Boolean {
+        val clipboard = context.getSystemService(ClipboardManager::class.java)
+        val originalClip = clipboard.primaryClip
+        val originalItem = originalClip?.getItemAt(0)?.text
+
+        val clip = ClipData.newPlainText("Haas Voice", text)
+        var clipOk = false
+        try {
+            clipboard.setPrimaryClip(clip)
+            clipOk = true
+        } catch (_: RuntimeException) {
+            return false
+        }
+
+        val pasteOk = connection.performContextMenuAction(android.R.id.paste)
+
+        // Restore original clipboard after a short delay (non-blocking)
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        mainHandler.postDelayed({
+            try {
+                if (originalItem != null) {
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText("haas_restored", originalItem),
+                    )
+                } else {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", ""))
+                }
+            } catch (_: Exception) {
+                // ignore restore failures
+            }
+        }, 500)
+
+        return clipOk && pasteOk
     }
 }
