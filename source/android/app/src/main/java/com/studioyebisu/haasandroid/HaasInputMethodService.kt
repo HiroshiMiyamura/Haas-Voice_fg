@@ -674,7 +674,12 @@ class HaasInputMethodService : InputMethodService() {
         val commitOk = connection.commitText(text, 1)
         Log.d("HaasDiag", "commitTextDirectly: finishComposingText=$finishOk commitText=$commitOk text=\"$text\"")
         render(R.string.ime_status_inserted)
-        forceEndSession()
+        // When input view was hidden, delay forceEndSession to give onStartInputView time to complete
+        if (!inputViewShownAtCommit) {
+            mainHandler.postDelayed({ forceEndSession() }, 100)
+        } else {
+            forceEndSession()
+        }
     }
 
     private fun undoVoice() {
