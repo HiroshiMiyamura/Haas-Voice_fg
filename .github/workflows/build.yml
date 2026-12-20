@@ -2,10 +2,10 @@ name: Build Debug APK
 
 on:
   push:
-    branches: [main, develop, "sync/upstream-v1.5"]
+    branches: [main, develop, "sync/upstream-v1.5", "filler-removal"]
     tags: ["v*"]
   pull_request:
-    branches: [main, develop, "sync/upstream-v1.5"]
+    branches: [main, develop, "sync/upstream-v1.5", "filler-removal"]
   workflow_dispatch:
 
 jobs:
