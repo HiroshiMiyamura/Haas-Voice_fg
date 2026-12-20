@@ -95,6 +95,15 @@ class FloatingVoiceService : Service() {
             clearPress()
             if (state != State.Idle) cancel()
             syncVisibility()
+            // Link DIRECT_INPUT toggle to FLOATING_AUTO_PASTE_MODE:
+            // ON → enable clipboard_and_paste, OFF → revert to clipboard_only
+            val directOn = voicePrefs.getBoolean(VoiceText.DIRECT_INPUT, true)
+            val currentPasteMode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
+            val newPasteMode = if (directOn) "clipboard_and_paste" else "clipboard_only"
+            if (currentPasteMode != newPasteMode) {
+                voicePrefs.edit().putString(VoiceText.FLOATING_AUTO_PASTE_MODE, newPasteMode).apply()
+                Log.d("HaasDiag", "FloatingVoiceService.preferencesChanged: DIRECT_INPUT=$directOn -> FLOATING_AUTO_PASTE_MODE=$newPasteMode")
+            }
         }
     }
     private val screenReceiver = object : BroadcastReceiver() {
@@ -369,14 +378,15 @@ class FloatingVoiceService : Service() {
      * Mode settings (FLOATING_AUTO_PASTE_MODE):
      *   - clipboard_only (default): only store to clipboard (no paste)
      *   - clipboard_and_paste: copy + attempt paste via AccessibilityService
-     * Logs: autoPasteMode, pasteTargetPkg, pasteAttempted, pasteResult, pasteError.
-     * Termux:X11 fallback: when com.termux.x11 is the target and standard paste fails,
-     *   tries clipboard copy + performContextMenuAction via direct ClipboardManager.
+     * Links to DIRECT_INPUT toggle: ON → clipboard_and_paste, OFF → clipboard_only.
+     * Termux:X11 special handling: even in clipboard_only mode, com.termux.x11 is always attempted.
+     * Logs: mode, pasteTargetPkg, pasteAttempted, pasteResult, pasteError.
      */
     private fun triggerAutoPaste(text: String) {
         val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
         val pasteTargetPkg = getCurrentActivePackage()
-        val pasteAttempted = mode != "clipboard_only" && pasteTargetPkg != null
+        val isTermuxX11 = pasteTargetPkg == "com.termux.x11"
+        val pasteAttempted = (mode != "clipboard_only" || isTermuxX11) && pasteTargetPkg != null
         var pasteResult: String? = null
         var pasteError: String? = null
 
@@ -387,8 +397,13 @@ class FloatingVoiceService : Service() {
                     val standardResult = trySendPasteViaAccessibility(acService)
                     if (standardResult in listOf("pasted", "no_connection")) {
                         // Standard path result (success or no session-based connection)
-                        pasteResult = standardResult
-                    } else if (pasteTargetPkg == "com.termux.x11") {
+                        if (isTermuxX11 && standardResult == "no_connection") {
+                            // Termux:X11 has no session-based connection, try fallback
+                            pasteResult = trySendTermuxX11FallbackPaste(acService, text)
+                        } else {
+                            pasteResult = standardResult
+                        }
+                    } else if (isTermuxX11) {
                         // Standard path failed for Termux:X11, try fallback
                         pasteResult = trySendTermuxX11FallbackPaste(acService, text)
                     } else {
