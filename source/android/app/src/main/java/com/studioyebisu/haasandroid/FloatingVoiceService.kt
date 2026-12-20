@@ -38,7 +38,8 @@ import java.io.PrintWriter
 class FloatingVoiceService : Service() {
     companion object {
         const val ACTION_STOP = "com.studioyebisu.haasandroid.FLOATING_STOP"
-        private const val ACTION_PAUSE = "com.studioyebisu.haasandroid.FLOATING_PAUSE"
+        const val ACTION_PAUSE = "com.studioyebisu.haasandroid.FLOATING_PAUSE"
+        const val ACTION_SET_AUTO_PASTE_MODE = "com.studioyebisu.haasandroid.SET_AUTO_PASTE_MODE"
         private const val CHANNEL = "haas_floating_voice"
         private const val NOTIFICATION = 4001
         private const val PAUSED_NOTIFICATION = 4002
@@ -126,6 +127,15 @@ class FloatingVoiceService : Service() {
             if (active) session.cancel()
             stopSelf()
             return START_NOT_STICKY
+        }
+        // Handle intent to switch auto-paste mode (for testing via MainActivity or Notification)
+        if (intent?.action == ACTION_SET_AUTO_PASTE_MODE) {
+            val mode = intent.getStringExtra("mode")
+            if (mode != null) {
+                voicePrefs.edit().putString(VoiceText.FLOATING_AUTO_PASTE_MODE, mode).apply()
+                Log.d("HaasDiag", "FloatingVoiceService.onStartCommand: mode switched to $mode")
+                notice(if (mode == "clipboard_and_paste") "自動ペースト有効" else "自動ペースト無効")
+            }
         }
         if (intent?.action == ACTION_STOP || !Settings.canDrawOverlays(this) ||
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
@@ -356,29 +366,29 @@ class FloatingVoiceService : Service() {
 
     /**
      * Trigger auto-paste after auto-clipboard storage.
-     * Opt-in via FLOATING_AUTO_PASTE_MODE (default: off).
-     * Modes: clipboard_and_paste (attempts paste via AccessibilityService or IME).
+     * Mode settings (FLOATING_AUTO_PASTE_MODE):
+     *   - clipboard_only (default): only store to clipboard (no paste)
+     *   - clipboard_and_paste: copy + attempt paste via AccessibilityService
      * Logs: autoPasteMode, pasteTargetPkg, pasteAttempted, pasteResult, pasteError.
      */
     private fun triggerAutoPaste(text: String) {
         val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
-        if (mode == "disabled") return
+        // Return early if not in clipboard_and_paste mode
+        if (mode != "clipboard_and_paste") return
         val pasteTargetPkg = getCurrentActivePackage()
-        val pasteAttempted = mode != "disabled" && pasteTargetPkg != null
+        val pasteAttempted = mode != "clipboard_only" && pasteTargetPkg != null
         var pasteResult: String? = null
         var pasteError: String? = null
 
         if (pasteAttempted) {
             try {
-                // Try AccessibilityService paste first (if available and editing)
+                // Try AccessibilityService paste (FloatingVoiceService is Service, not InputMethodService)
                 val acService = HaasAccessibilityService.instance
                 if (acService != null && acService.editing) {
                     // Send paste via AccessibilityService with correct session
-                    sendPasteViaAccessibility(acService)
-                    pasteResult = "sent"
+                    pasteResult = trySendPasteViaAccessibility(acService)
                 } else {
-                    // No editing target (FloatingVoiceService is not InputMethodService)
-                    pasteResult = "no_target"
+                    pasteResult = "no_editing_target"
                 }
             } catch (e: RuntimeException) {
                 pasteError = e.message ?: "paste_exception"
@@ -389,18 +399,21 @@ class FloatingVoiceService : Service() {
         Log.d("HaasDiag", "FloatingVoiceService.triggerAutoPaste: mode=$mode pasteTargetPkg=$pasteTargetPkg pasteAttempted=$pasteAttempted pasteResult=$pasteResult pasteError=$pasteError")
     }
 
-    /** Send paste via AccessibilityService with correct session. */
-    private fun sendPasteViaAccessibility(acService: HaasAccessibilityService) {
-        // Use editor.stamp.session (the active session) instead of hardcoded 0L
+    /** Send paste via AccessibilityService with correct session. Returns result string. */
+    private fun trySendPasteViaAccessibility(acService: HaasAccessibilityService): String {
+        // Use editor.stamp.session (the active session) for correct connection
         val input = acService.editor.stamp.session.let { session ->
             try { acService.connection(session) } catch (_: Exception) { null }
         }
-        if (input != null) {
+        return if (input != null) {
             try {
                 input.performContextMenuAction(android.R.id.paste)
+                "pasted"
             } catch (_: RuntimeException) {
-                // ignore
+                "paste_failed"
             }
+        } else {
+            "no_connection"
         }
     }
 
