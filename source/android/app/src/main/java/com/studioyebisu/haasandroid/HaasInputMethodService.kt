@@ -569,7 +569,7 @@ class HaasInputMethodService : InputMethodService() {
         val target = ready.target
         val anchor = ready.anchor
         Log.d("HaasDiag", "commitVoice: Ready target=${target != null} anchor=${anchor != null} isCurrentTarget=${if (target != null) isCurrent(target) else "N/A"}")
-        val formatted = VoiceText.format(this, ready.raw)
+        val formatted = formatWithFiller(ready.raw)
         val text = if (allowsNewline(target.editor.info)) formatted else formatted.lineSequence().joinToString(" ")
         if (text.isBlank()) {
             Log.d("HaasDiag", "commitVoice: text.isBlank()")
@@ -653,6 +653,16 @@ class HaasInputMethodService : InputMethodService() {
         render(statusId)
     }
 
+    /** Formats text and optionally applies filler filter (a single common point for all IME paths). */
+    private fun formatWithFiller(raw: String): String {
+        val formatted = VoiceText.format(this, raw)
+        return if (voicePrefs.getBoolean(VoiceText.FLOATING_FILLER_REMOVAL, false)) {
+            FillerFilter.apply(formatted)
+        } else {
+            formatted
+        }
+    }
+
     private fun commitTextDirectly(connection: InputConnection, raw: String) {
         val mainThread = Looper.myLooper() == Looper.getMainLooper()
         val connHash = System.identityHashCode(connection)
@@ -681,7 +691,7 @@ class HaasInputMethodService : InputMethodService() {
             requestShowSelf(0)
         }
         val finishOk = connection.finishComposingText()
-        val formatted = VoiceText.format(this, raw)
+        val formatted = formatWithFiller(raw)
         val text = if (formatted != null && formatted.isNotEmpty()) {
             Log.d("HaasDiag", "commitTextDirectly: formatted=\"$formatted\"")
             if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
@@ -701,7 +711,7 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     private fun injectByCommit(connection: InputConnection, raw: String, inputViewShown: Boolean) {
-        val formatted = VoiceText.format(this, raw)
+        val formatted = formatWithFiller(raw)
         val text = if (formatted != null && formatted.isNotEmpty()) {
             Log.d("HaasDiag", "injectByCommit: formatted=\"$formatted\"")
             if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
@@ -721,7 +731,7 @@ class HaasInputMethodService : InputMethodService() {
         val originalClip = clipboard.primaryClip
         val originalItem = originalClip?.getItemAt(0)?.text
 
-        val formatted = VoiceText.format(this, raw)
+        val formatted = formatWithFiller(raw)
         val text = if (formatted != null && formatted.isNotEmpty()) {
             Log.d("HaasDiag", "injectByClipboardPaste: formatted=\"$formatted\"")
             if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
