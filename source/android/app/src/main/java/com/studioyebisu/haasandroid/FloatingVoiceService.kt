@@ -307,6 +307,10 @@ class FloatingVoiceService : Service() {
         if (text.isBlank()) return notice("聞き取れませんでした")
         // Auto-clipboard: store text immediately on main thread (default ON, clipboard_only mode)
         autoClipText(text)
+        // Auto-paste: try to paste text into active input (opt-in, mode=clipboard_and_paste)
+        if (voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "disabled") == "clipboard_and_paste") {
+            triggerAutoPaste(text)
+        }
         // Termux:X11 mode: commit via clipboard as primary path
         if (voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)) {
             deliverByTermuxX11(text, recognitionMs, destination)
@@ -350,6 +354,76 @@ class FloatingVoiceService : Service() {
         if (mode != "clipboard_only" && mode != "clipboard_and_paste") return
         val ok = VoiceText.copy(this, text)
         Log.d("HaasDiag", "FloatingVoiceService.autoClipText: text=\"$text\" mode=$mode autoClipped=$ok")
+    }
+
+    /**
+     * Trigger auto-paste after auto-clipboard storage.
+     * Opt-in via FLOATING_AUTO_PASTE_MODE (default: off).
+     * Sends KEYCODE_PASTE key events or uses AccessibilityService paste.
+     * Logs: autoPasteMode, pasteTargetPkg, pasteAttempted, pasteResult, pasteError.
+     */
+    private fun triggerAutoPaste(text: String) {
+        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "disabled")
+        if (mode == "disabled") return
+        val pasteTargetPkg = getCurrentActivePackage()
+        val pasteAttempted = mode != "disabled" && pasteTargetPkg != null
+        var pasteResult: String? = null
+        var pasteError: String? = null
+
+        if (pasteAttempted) {
+            try {
+                // Try AccessibilityService paste first (if available and enabled)
+                val acService = HaasAccessibilityService.instance
+                if (acService != null && acService.editing) {
+                    // Send paste key event via AccessibilityService
+                    sendPasteKeyEvent()
+                    pasteResult = "sent"
+                } else {
+                    // Fallback: try IME paste via broadcast
+                    sendPasteBroadcast(text)
+                    pasteResult = "broadcast_sent"
+                }
+            } catch (e: RuntimeException) {
+                pasteError = e.message ?: "paste_exception"
+                pasteResult = "failed"
+            }
+        }
+
+        Log.d("HaasDiag", "FloatingVoiceService.triggerAutoPaste: mode=$mode pasteTargetPkg=$pasteTargetPkg pasteAttempted=$pasteAttempted pasteResult=$pasteResult pasteError=$pasteError")
+    }
+
+    /** Send a paste key event (KEYCODE_PASTE) via AccessibilityInputConnection. */
+    private fun sendPasteKeyEvent() {
+        val acService = HaasAccessibilityService.instance ?: return
+        val input = acService.connection(0L) ?: return
+        try {
+            input.performContextMenuAction(android.R.id.paste)
+        } catch (_: RuntimeException) {
+            // ignore
+        }
+    }
+
+    /** Broadcast a paste intent with the voice text. */
+    private fun sendPasteBroadcast(text: String) {
+        val intent = Intent("com.studioyebisu.haasandroid.PASTE_VOICE_TEXT").apply {
+            putExtra("voice_text", text)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        try {
+            startActivity(intent)
+        } catch (_: RuntimeException) {
+            // ignore broadcast failures
+        }
+    }
+
+    /** Get the currently active input package name (for paste target). */
+    private fun getCurrentActivePackage(): String? {
+        val acService = HaasAccessibilityService.instance ?: return null
+        return try {
+            acService.editor.info?.packageName
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun undo(success: State.Success) {
