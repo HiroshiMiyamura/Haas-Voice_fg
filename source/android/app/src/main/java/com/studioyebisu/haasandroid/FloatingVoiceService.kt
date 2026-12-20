@@ -426,8 +426,8 @@ class FloatingVoiceService : Service() {
 
     /**
      * Termux:X11 fallback: bypass session-based connection.
-     * Sets text to clipboard, then gets currentInputConnection via reflection
-     * from the InputMethod (declared in AccessibilityService) and pastes.
+     * Sets text to clipboard, then gets InputConnection via reflection
+     * from InputMethod (declared in AccessibilityService) and pastes.
      * Returns: "pasted", "no_connection", "clip_copy_failed", or "paste_failed".
      */
     private fun trySendTermuxX11FallbackPaste(acService: HaasAccessibilityService, text: String): String {
@@ -435,14 +435,19 @@ class FloatingVoiceService : Service() {
         val clipCopied = VoiceText.copy(this, text)
         if (!clipCopied) return "clip_copy_failed"
 
-        // Step 2: get currentInputConnection via reflection (InputMethod is a field of AccessibilityService)
+        // Step 2: get InputConnection via reflection (getCurrentConnection is API 33+)
         val conn = if (Build.VERSION.SDK_INT >= 33) {
             try {
                 val inputMethodField = acService::class.java.superclass.getDeclaredField("inputMethod").apply {
                     isAccessible = true
                 }
-                val inputMethod = inputMethodField.get(acService) as? android.view.inputmethod.InputMethod
-                inputMethod?.getCurrentConnection()
+                val inputMethodObj = inputMethodField.get(acService)
+                if (inputMethodObj != null) {
+                    val getCurrentConnMethod = inputMethodObj::class.java.getMethod("getCurrentConnection")
+                    getCurrentConnMethod.invoke(inputMethodObj) as? android.view.inputmethod.InputConnection
+                } else {
+                    null
+                }
             } catch (_: Exception) {
                 null
             }
@@ -452,7 +457,8 @@ class FloatingVoiceService : Service() {
 
         return if (conn != null) {
             try {
-                conn.performContextMenuAction(android.R.id.paste)
+                val pasteMethod = conn::class.java.getMethod("performContextMenuAction", Int::class.java)
+                pasteMethod.invoke(conn, android.R.id.paste)
                 "pasted"
             } catch (_: RuntimeException) {
                 "paste_failed"
