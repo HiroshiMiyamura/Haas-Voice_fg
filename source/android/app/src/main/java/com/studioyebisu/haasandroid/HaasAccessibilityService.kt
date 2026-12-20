@@ -133,18 +133,81 @@ class HaasAccessibilityService : AccessibilityService() {
         return (conn to if (conn != null) "ok" else "no_connection")
     }
 
-    /** Returns the live active InputConnection bypassing editor.canRead() check.
-     * Used when DirectEditor state is stale but the IME connection is alive (e.g. Termux:X11).
+    /** Returns the live active InputConnection — bypasses ALL checks (session, canRead, canRead).
+     * Used when DirectEditor state is completely irrelevant but the IME connection is alive (e.g. Termux:X11).
      * Returns Pair<connection, reason> where reason explains why it failed, or "ok" if success. */
     @RequiresApi(33)
     internal fun liveConnectionWithBypassCanRead(): Pair<InputMethod.AccessibilityInputConnection?, String> {
-        if (!unlocked()) return (null to "not_unlocked")
         val method = inputMethod ?: return (null to "no_input_method")
         if (!method.currentInputStarted) return (null to "input_not_started")
         val info = method.currentInputEditorInfo ?: return (null to "no_editor_info")
-        if (!editor.accepts(info.packageName, info.inputType, info.imeOptions)) return (null to "package_not_accepted")
         val conn = method.currentInputConnection
         return (conn to if (conn != null) "ok" else "no_connection")
+    }
+
+    /** Returns the raw active InputConnection — no checks at all.
+     * Only for cases where we need to bypass everything (e.g. Termux:X11 commit). */
+    @RequiresApi(33)
+    internal fun rawLiveConnection(): InputMethod.AccessibilityInputConnection? {
+        val method = inputMethod ?: return null
+        if (!method.currentInputStarted) return null
+        return method.currentInputConnection
+    }
+
+    /** Inserts text via InputConnection.commitText using the raw live connection.
+     * Returns Pair<success, reason>. */
+    @RequiresApi(33)
+    internal fun commitTextViaRawLive(text: String): Pair<Boolean, String> {
+        val conn = rawLiveConnection() ?: return (false to "no_connection")
+        return try {
+            conn.commitText(text, 1, null)
+            (true to "ok")
+        } catch (_: RuntimeException) {
+            (false to "commitText_exception")
+        }
+    }
+
+    /** Sends a paste key event via reflection — tries KEYCODE_PASTE and Ctrl+Shift+V fallback.
+     * Uses reflection to access getCurrentConnection() and performKeyEvent() (API 33+). */
+    @RequiresApi(33)
+    internal fun sendPasteKeyEvent(): Pair<Boolean, String> {
+        val method = inputMethod ?: return (false to "no_input_method")
+        // Get currentInputConnection via getCurrentConnection() reflection (API 33+)
+        val conn = try {
+            val getConnMethod = method::class.java.getMethod("getCurrentConnection")
+            getConnMethod.invoke(method) as? android.view.inputmethod.InputConnection
+        } catch (_: Exception) {
+            null
+        } ?: return (false to "no_connection")
+
+        // Try KEYCODE_PASTE via reflection (API 34+, might not exist on all devices)
+        val pasteOk = try {
+            val pasteKeyEvent = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_PASTE)
+            val keyEventMethod = conn::class.java.getMethod("performKeyEvent", android.view.KeyEvent::class.java)
+            keyEventMethod.invoke(conn, pasteKeyEvent) as? Boolean == true
+        } catch (_: Exception) {
+            false
+        }
+
+        return if (pasteOk) {
+            (true to "KEYCODE_PASTE")
+        } else {
+            // Try Ctrl+Shift+V via reflection
+            try {
+                val shiftDown = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_SHIFT_LEFT)
+                val vDown = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_V)
+                val vUp = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_V)
+                val shiftUp = android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_SHIFT_LEFT)
+                val keyEventMethod = conn::class.java.getMethod("performKeyEvent", android.view.KeyEvent::class.java)
+                keyEventMethod.invoke(conn, shiftDown)
+                keyEventMethod.invoke(conn, vDown)
+                keyEventMethod.invoke(conn, vUp)
+                keyEventMethod.invoke(conn, shiftUp)
+                (true to "Ctrl+Shift+V")
+            } catch (_: Exception) {
+                (false to "keyEvent_failed")
+            }
+        }
     }
 
     internal fun destination(): Destination {
