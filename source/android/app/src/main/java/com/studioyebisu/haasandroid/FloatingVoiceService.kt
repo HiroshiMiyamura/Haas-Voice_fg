@@ -397,14 +397,17 @@ class FloatingVoiceService : Service() {
                 val acService = HaasAccessibilityService.instance
                 if (acService != null && acService.editing) {
                     val standardResult = trySendPasteViaAccessibility(acService)
-                    if (standardResult == "pasted") {
+                    if (standardResult == "pasted" && !isTermuxX11) {
+                        // Non-Termux:X11: paste succeeded, skip fallback
                         pasteResult = standardResult
-                    } else if (isTermuxX11) {
-                        // Termux:X11: always try commitText + keyEvent fallback chain
-                        fallbackMethod = "commitTextViaRawLive"
-                        fallbackResult = trySendTermuxX11CommitTextFallback(acService, text)
                     } else {
-                        pasteResult = standardResult
+                        // Non-Termux:X11 failure or Termux:X11 (always try commitText regardless of standard result)
+                        if (isTermuxX11) {
+                            fallbackMethod = "commitTextViaRawLive"
+                            fallbackResult = trySendTermuxX11CommitTextFallback(acService, text)
+                        } else {
+                            pasteResult = standardResult
+                        }
                     }
                     // If fallback was tried, record its result
                     if (fallbackMethod != null) {
