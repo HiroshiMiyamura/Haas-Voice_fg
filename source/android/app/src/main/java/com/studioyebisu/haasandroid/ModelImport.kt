@@ -2,7 +2,6 @@ package com.studioyebisu.haasandroid
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -19,11 +18,11 @@ internal object ModelImport {
 
     fun install(
         context: Context,
-        variant: ModelVariant?,
         source: Uri?,
         onProgress: (Int) -> Unit,
         isCancelled: () -> Boolean = { Thread.currentThread().isInterrupted },
-    ): ModelVariant {
+    ): File {
+        val target = File(context.filesDir, HaasEngine.MODEL_FILENAME)
         removeInterruptedDownloads(context.filesDir)
         if (source != null && !ModelPolicy.isAllowedImportUri(source.scheme, source.authority)) {
             error("選択したファイルは読み込めません")
@@ -31,28 +30,22 @@ internal object ModelImport {
         var connection: HttpsURLConnection? = null
         return try {
             checkNotCancelled(isCancelled)
-            val installed = if (source != null) {
-                ModelVariant.ofSize(declaredSize(context, source)) ?: error("モデルのサイズが一致しません")
-            } else {
-                variant?.takeIf { it.offered } ?: error("ダウンロード先が見つかりません")
-            }
             val stream = if (source != null) {
                 context.contentResolver.openInputStream(source) ?: error("ファイルを開けません")
             } else {
-                connection = connect(installed, isCancelled)
+                connection = connect(isCancelled)
                 connection.inputStream
             }
             stream.use {
                 verifiedCopy(
                     source = it,
-                    target = File(context.filesDir, installed.filename),
-                    length = installed.bytes,
-                    hash = installed.sha256,
+                    target = target,
+                    length = HaasEngine.EXPECTED_BYTES,
+                    hash = HaasEngine.EXPECTED_SHA256,
                     onProgress = onProgress,
                     isCancelled = isCancelled,
                 )
             }
-            installed
         } catch (e: CancellationException) {
             throw e
         } catch (e: IllegalStateException) {
@@ -65,11 +58,6 @@ internal object ModelImport {
             connection?.disconnect()
         }
     }
-
-    private fun declaredSize(context: Context, source: Uri): Long? =
-        context.contentResolver.query(source, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
-        }
 
     internal fun removeInterruptedDownloads(directory: File) {
         val partial = Regex("haas-?[0-9]+[.]part")
@@ -126,8 +114,8 @@ internal object ModelImport {
         }
     }
 
-    private fun connect(variant: ModelVariant, isCancelled: () -> Boolean): HttpsURLConnection {
-        var uri = variant.downloadUri ?: error("ダウンロード先が見つかりません")
+    private fun connect(isCancelled: () -> Boolean): HttpsURLConnection {
+        var uri = ModelPolicy.modelUri
         check(ModelPolicy.isAllowedInitialUri(uri)) { "安全な接続を確認できません" }
         var redirectsRemaining = ModelPolicy.MAX_REDIRECTS
         while (true) {
@@ -145,7 +133,7 @@ internal object ModelImport {
                 when (conn.responseCode) {
                     200 -> {
                         val contentLength = conn.contentLengthLong
-                        if (contentLength >= 0L && contentLength != variant.bytes) {
+                        if (contentLength >= 0L && contentLength != HaasEngine.EXPECTED_BYTES) {
                             error("モデルのサイズが一致しません")
                         }
                         keep = true

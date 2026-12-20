@@ -9,6 +9,7 @@ import java.security.MessageDigest
 import java.util.Locale
 
 internal object ModelPolicy {
+    val modelUri: java.net.URI = java.net.URI(HaasEngine.MODEL_URL)
     const val MAX_REDIRECTS = 5
 
     private const val HEX = "0123456789abcdef"

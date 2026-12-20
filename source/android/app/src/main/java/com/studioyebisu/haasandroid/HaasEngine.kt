@@ -8,6 +8,12 @@ import java.util.concurrent.Executors
 
 object HaasEngine {
     const val DEFAULT_THREADS = 6
+    const val MODEL_FILENAME = "haas-ja-ternary.safetensors"
+    const val MODEL_URL =
+        "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors"
+    const val EXPECTED_SHA256 =
+        "d213d05ce39b86a345ed165eec036d3620b040c0945ca66508297b98d3b5d84f"
+    const val EXPECTED_BYTES = 174_627_045L
     internal const val NOT_FOUND = "Model file not found"
     internal const val UNVERIFIED = "Model verification failed"
     internal const val LOAD_FAILED = "Model load failed"
@@ -51,11 +57,11 @@ object HaasEngine {
         private set
 
     fun findModelFile(context: Context): File? =
-        activeVariant(context)?.let { ModelPolicy.findManagedModelFile(context.filesDir, it.filename, it.bytes) }
+        activeVariant(context)?.let { ModelPolicy.findManagedModelFile(context.filesDir, MODEL_FILENAME, EXPECTED_BYTES) }
 
     internal fun installedVariants(context: Context): Set<ModelVariant> =
         ModelVariant.entries.filterTo(mutableSetOf()) {
-            ModelPolicy.findManagedModelFile(context.filesDir, it.filename, it.bytes) != null
+            ModelPolicy.findManagedModelFile(context.filesDir, MODEL_FILENAME, EXPECTED_BYTES) != null
         }
 
     internal fun activeVariant(saved: String?, installed: (ModelVariant) -> Boolean): ModelVariant? =
@@ -63,7 +69,7 @@ object HaasEngine {
 
     private fun activeVariant(context: Context): ModelVariant? =
         activeVariant(context.voicePrefs.getString(ACTIVE_MODEL, null)) {
-            ModelPolicy.findManagedModelFile(context.filesDir, it.filename, it.bytes) != null
+            ModelPolicy.findManagedModelFile(context.filesDir, MODEL_FILENAME, EXPECTED_BYTES) != null
         }
 
     fun submit(task: () -> Unit) {
@@ -104,9 +110,9 @@ object HaasEngine {
     }
 
     private fun load(filesDir: File, variant: ModelVariant): LoadResult {
-        val file = ModelPolicy.findManagedModelFile(filesDir, variant.filename, variant.bytes)
+        val file = ModelPolicy.findManagedModelFile(filesDir, MODEL_FILENAME, EXPECTED_BYTES)
             ?: return LoadResult(ok = false, error = NOT_FOUND)
-        return loadVerifiedLocked(filesDir, file, variant.filename, variant.bytes, variant.sha256)
+        return loadVerifiedLocked(filesDir, file, MODEL_FILENAME, EXPECTED_BYTES, "")
     }
 
     internal fun loadVerifiedLocked(
