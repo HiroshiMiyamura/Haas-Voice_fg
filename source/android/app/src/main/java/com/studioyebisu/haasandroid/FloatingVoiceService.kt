@@ -420,7 +420,7 @@ class FloatingVoiceService : Service() {
     private fun getCurrentActivePackage(): String? {
         val acService = HaasAccessibilityService.instance ?: return null
         return try {
-            acService.editor.info?.packageName
+            acService.editor.packageName
         } catch (_: Exception) {
             null
         }
