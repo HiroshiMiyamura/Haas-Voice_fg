@@ -2,9 +2,13 @@ package com.studioyebisu.haasandroid
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import android.util.Log
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
@@ -13,9 +17,17 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
+private const val TAG = "HaasDiag"
+
 internal fun Context.isDictationUnlocked(): Boolean =
     getSystemService(PowerManager::class.java)?.isInteractive == true &&
         getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == false
+
+internal fun Context.isInteractive(): Boolean =
+    getSystemService(PowerManager::class.java)?.isInteractive == true
+
+internal fun Context.keyguardLocked(): Boolean =
+    getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
 
 internal interface DictationMain {
     fun post(task: Runnable, delayMs: Long = 0)
@@ -47,9 +59,10 @@ internal class DictationSession(
         onResult: (String) -> Unit,
         onError: (String) -> Unit,
         onReady: () -> Unit = {},
+        deviceUnlocked: () -> Boolean = { true },
     ) : this(
         HandlerMain(), captureThread, microphone(context.applicationContext), EngineInference(context.applicationContext),
-        onLevel, onProcessing, onResult, onError, onReady, context.applicationContext::isDictationUnlocked,
+        onLevel, onProcessing, onResult, onError, onReady, deviceUnlocked,
     )
 
     private data class Meter(val level: Float, val seconds: Float)
@@ -62,6 +75,10 @@ internal class DictationSession(
         val audio = ConcurrentLinkedQueue<ShortArray>()
         val text = StringBuilder()
         val meterPending = AtomicBoolean()
+        @Volatile
+        var openFailed: String? = null
+        @Volatile
+        var started = false
         var processing = false
         var ready = false
 
@@ -78,7 +95,8 @@ internal class DictationSession(
             }
         }
 
-        fun abort() {
+        fun abort(who: String = "unknown") {
+            Log.d("HaasDiag", "abort called by=$who stop=${stop.get()} aborted=${aborted.get()} processing=$processing stack=${Thread.currentThread().stackTrace.take(5).joinToString("\n  ")}")
             aborted.set(true)
             stop.set(true)
             discardAudio()
@@ -86,28 +104,72 @@ internal class DictationSession(
     }
 
     private var active: Run? = null
+    val isActive: Boolean
+        get() = active != null
 
     fun start(): Boolean {
         if (!deviceUnlocked()) {
+            Log.d("HaasDiag", "start: false=deviceUnlocked")
             onError(LOCKED_MESSAGE)
             return false
         }
-        if (active != null || !micInUse.compareAndSet(false, true)) {
+        if (active != null) {
+            Log.d("HaasDiag", "start: true=alreadyActive")
+            return true
+        }
+        if (micInUse.get()) {
+            Log.d("HaasDiag", "start: forceRelease stuck micInUse=true, resetting")
+            micInUse.set(false)
+        }
+        if (!micInUse.compareAndSet(false, true)) {
+            Log.d("HaasDiag", "start: false=micInUseBusy active=${active != null}")
             onError("録音を開始できません。")
             return false
         }
+        Log.d("HaasDiag", "start: minBuffer=${runCatching { AudioRecord.getMinBufferSize(AudioCapture.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) }.getOrNull() ?: -1}")
         val run = Run()
         active = run
         runs.incrementAndGet()
         main.post(run.timeout, MAX_RECORDING_MS)
         main.post(run.checkLock, LOCK_CHECK_MS)
+        var openFailed: String? = null
         try {
             captureExecutor.execute { capture(run) }
+            val deadline = SystemClock.uptimeMillis() + 5_000L
+            while (run.started.not() && run.openFailed == null && run.stop.get().not()) {
+                if (SystemClock.uptimeMillis() >= deadline) {
+                    Log.d("HaasDiag", "start: false=openTimeout")
+                    run.abort("openTimeout")
+                    return false
+                }
+                Thread.sleep(1)
+            }
+            openFailed = run.openFailed
+            if (openFailed == null && run.started) {
+                Log.d("HaasDiag", "start: opened")
+            }
         } catch (_: RejectedExecutionException) {
             micInUse.set(false)
-            complete(run, error = "録音を開始できません。")
+            Log.d("HaasDiag", "start: false=captureRejected")
+            run.abort("captureRejected")
             return false
         }
+        if (openFailed != null) {
+            run.abort("captureRejected")
+            Log.d("HaasDiag", "start: false=openFailed=$openFailed")
+            return false
+        }
+        Log.d("HaasDiag", "start: true")
+        return true
+    }
+
+    fun rollback(): Boolean {
+        val run = active ?: return false
+        active = null
+        runs.decrementAndGet()
+        main.remove(run.timeout)
+        main.remove(run.checkLock)
+        run.abort("rollback")
         return true
     }
 
@@ -121,7 +183,7 @@ internal class DictationSession(
         runs.decrementAndGet()
         main.remove(run.timeout)
         main.remove(run.checkLock)
-        run.abort()
+        run.abort("rollback")
     }
 
     private fun watchLock(run: Run) {
@@ -141,6 +203,7 @@ internal class DictationSession(
         run.processing = true
         run.stop.set(true)
         main.remove(run.timeout)
+        Log.d("HaasDiag", "beginProcessing: started audioStop")
         onProcessing()
     }
 
@@ -148,19 +211,24 @@ internal class DictationSession(
         var submittedSpeech = false
         val segments = DictationSegments { samples ->
             submittedSpeech = true
+            Log.d("HaasDiag", "capture: submittedSpeech=$submittedSpeech samples=${samples.size}")
             enqueueAudio(run, samples)
         }
-        var opened = false
         var captureError: String? = null
         try {
+            Log.d("HaasDiag", "capture: openAudio starting")
             if (!run.stop.get()) {
                 openAudio().use { input ->
-                    opened = true
+                    run.started = true
+                    Log.d("HaasDiag", "capture: audio opened")
                     if (!run.stop.get()) {
                         submitInference(run) {
                             if (!inference.ensureLoaded()) run.inferenceError = "音声モデルを読み込めません。"
+                            else Log.d("HaasDiag", "capture: inference loaded")
                         }
+                        Log.d("HaasDiag", "capture: readAudio starting")
                         readAudio(run, input, segments)
+                        Log.d("HaasDiag", "capture: readAudio done")
                     }
                 }
             }
@@ -168,28 +236,39 @@ internal class DictationSession(
             Thread.currentThread().interrupt()
             captureError = "録音が中断されました。"
         } catch (_: RuntimeException) {
-            captureError = if (opened) "録音が中断されました。" else "マイクを開始できません。"
+            captureError = if (run.started) "録音が中断されました。" else "マイクを開始できません。"
+            Log.d("HaasDiag", "capture: RuntimeException error=$captureError")
+            run.openFailed = captureError
         } finally {
             micInUse.set(false)
         }
-        if (run.aborted.get()) return
+        if (run.aborted.get()) {
+            Log.d("HaasDiag", "capture: aborted")
+            return
+        }
         if (captureError != null) {
-            run.abort()
+            run.abort("captureRejected")
+            Log.d("HaasDiag", "capture: complete error=$captureError")
             main.post(Runnable { complete(run, error = captureError) })
             return
         }
         main.post(Runnable { beginProcessing(run) })
         segments.finish()
+        Log.d("HaasDiag", "capture: postBeginProcessing submittedSpeech=$submittedSpeech")
         if (!submittedSpeech) {
+            Log.d("HaasDiag", "capture: complete noSpeech")
             main.post(Runnable { complete(run, error = "音声が聞き取れませんでした。") })
             return
         }
+        Log.d("HaasDiag", "capture: submitting final inference")
         val finalQueued = submitInference(run) {
             val text = run.text.toString()
             val error = run.inferenceError ?: "音声が聞き取れませんでした。".takeIf { text.isEmpty() }
+            Log.d("HaasDiag", "capture: finalInference text=\"$text\" error=$error")
             main.post(Runnable { complete(run, text, error) })
         }
         if (!finalQueued) {
+            Log.d("HaasDiag", "capture: finalInference rejected")
             run.discardAudio()
             main.post(Runnable { complete(run, error = "音声認識に失敗しました。") })
         }
@@ -200,6 +279,7 @@ internal class DictationSession(
         var filled = 0
         var total = 0
         var nextMeter = FRAME_SAMPLES
+        var zeroCount = 0
         var drainBudget = AudioCapture.SAMPLE_RATE / 2
         while (!run.aborted.get() && total < MAX_SAMPLES && drainBudget > 0) {
             val draining = run.stop.get()
@@ -209,9 +289,15 @@ internal class DictationSession(
             check(count in 0..requested)
             if (count == 0) {
                 if (draining) break
+                zeroCount += 1
+                if (zeroCount > 100) {
+                    Log.d("HaasDiag", "readAudio: exit zeroSamples count=$total")
+                    break
+                }
                 Thread.sleep(8)
                 continue
             }
+            zeroCount = 0
             if (draining) drainBudget -= count
             filled += count
             total += count
@@ -224,6 +310,7 @@ internal class DictationSession(
                 }
             }
         }
+        Log.d("HaasDiag", "readAudio: exit total=$total")
         if (!run.aborted.get() && filled > 0) segments.append(frame, filled)
     }
 
@@ -294,12 +381,21 @@ internal class DictationSession(
     }
 
     private fun complete(run: Run, text: String = "", error: String? = null) {
-        if (!canContinue(run)) return
+        if (!canContinue(run)) {
+            Log.d("HaasDiag", "complete: canContinue=false run=${run::class.simpleName}")
+            return
+        }
+        Log.d("HaasDiag", "complete: text=\"$text\" error=$error")
+        val wasProcessing = run.processing
+        // Call onResult BEFORE clearing active so commitVoice can access target
+        if (error == null) onResult(text) else onError(error)
         active = null
         runs.decrementAndGet()
         main.remove(run.timeout)
         main.remove(run.checkLock)
-        if (error == null) onResult(text) else onError(error)
+        if (wasProcessing) {
+            Log.d("HaasDiag", "complete: cleaning up after processing")
+        }
     }
 
     private class HandlerMain : DictationMain {

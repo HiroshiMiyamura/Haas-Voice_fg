@@ -32,7 +32,8 @@ internal fun privateField(inputType: Int): Boolean {
 internal fun allowsImeDictation(inputType: Int, imeOptions: Int): Boolean {
     if (privateField(inputType)) return false
     if (imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0) return false
-    if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+    val cls = inputType and InputType.TYPE_MASK_CLASS
+    if (cls != InputType.TYPE_CLASS_TEXT && inputType != 0) return false
     return when (inputType and InputType.TYPE_MASK_VARIATION) {
         InputType.TYPE_TEXT_VARIATION_NORMAL,
         InputType.TYPE_TEXT_VARIATION_EMAIL_SUBJECT,

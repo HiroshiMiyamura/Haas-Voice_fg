@@ -1,5 +1,7 @@
 package com.studioyebisu.haasandroid
 
+import android.util.Log
+
 internal data class ImeTarget<T : Any>(
     val sessionId: Long,
     val editor: T,
@@ -54,6 +56,12 @@ internal class ImeDictationState<T : Any> {
     var undo: ImeVoiceUndo<T>? = null
         private set
     var press: ImePress<T>? = null
+        private set
+    var lastKnownEditor: T? = null
+        internal set(value) {
+            Log.d("HaasDiag", "ImeDictationState.lastKnownEditor: hash=${System.identityHashCode(value)}")
+        }
+    var originalEditorInfo: Any? = null
         private set
 
     val isUnlocked: Boolean
@@ -136,11 +144,15 @@ internal class ImeDictationState<T : Any> {
     fun reset(cancelSession: () -> Unit) {
         sessionId++
         undo = null
+        lastKnownEditor = null
+        // originalEditorInfo persists as a fallback for commitVoice
         cancelDictation(cancelSession)
     }
 
     fun cancelDictation(cancelSession: () -> Unit): Boolean {
         press = null
+        lastKnownEditor = null
+        // originalEditorInfo persists as a fallback for commitVoice
         val wasActive = active != null
         active = null
         if (wasActive) cancelSession()
@@ -156,6 +168,8 @@ internal class ImeDictationState<T : Any> {
         if (!isCurrent(target, sameEditor, inputViewShown)) return null
         val recording = ImeActiveDictation(target)
         active = recording
+        lastKnownEditor = target.editor
+        originalEditorInfo = target.editor
         if (!startSession()) {
             if (active === recording) active = null
             return null

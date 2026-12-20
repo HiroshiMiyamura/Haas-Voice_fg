@@ -21,6 +21,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.util.Log
 import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private var serviceConnected = false
     private var syncingDirect = false
     private var lastSecond = -1
+    @Volatile private var tapCount = 0
     private var disabledMic = false
     private val connectionChanged: () -> Unit = {
         if ((HaasAccessibilityService.instance != null) != serviceConnected) refresh()
@@ -102,6 +104,19 @@ class MainActivity : AppCompatActivity() {
                 text = "更新・応援"
                 contentDescription = "Google Play の更新・応援テーマ・プライバシー"
             }
+        }
+        // Debug: 7-tap hidden toggle to switch FLOATING_AUTO_PASTE_MODE
+        findViewById<View>(R.id.settingsCard).setOnTouchListener { _, _ ->
+            tapCount++
+            if (tapCount >= 7) {
+                tapCount = 0
+                val current = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
+                val next = if (current == "clipboard_and_paste") "clipboard_only" else "clipboard_and_paste"
+                voicePrefs.edit().putString(VoiceText.FLOATING_AUTO_PASTE_MODE, next).apply()
+                Log.d("HaasDiag", "MainActivity.onCreate: mode switched to $next")
+            }
+            false
+        }
         }
         val openUpdates = View.OnClickListener {
             startActivity(Intent(this, UpdateActivity::class.java))

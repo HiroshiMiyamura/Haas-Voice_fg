@@ -186,7 +186,7 @@ internal class DirectEditor {
     private var start = -1
     private var end = -1
     private var composing = false
-    private var packageName: String? = null
+    internal var packageName: String? = null
     var restricted = false
         private set
     val editing get() = packageName != null && !restricted

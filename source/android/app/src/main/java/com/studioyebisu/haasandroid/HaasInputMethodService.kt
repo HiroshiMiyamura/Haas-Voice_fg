@@ -3,6 +3,8 @@ package com.studioyebisu.haasandroid
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -16,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.text.InputType
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -38,6 +41,7 @@ import androidx.core.view.WindowInsetsCompat
 
 class HaasInputMethodService : InputMethodService() {
     companion object {
+        const val ACTION_TOGGLE_DICTATION = "com.studioyebisu.haasandroid.TOGGLE_DICTATION"
         internal var visible = false
             private set(value) {
                 if (field == value) return
@@ -67,7 +71,10 @@ class HaasInputMethodService : InputMethodService() {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
                 clearPendingAnchor()
                 emojiState.close()
-                state.onScreenOff { session.cancel() }
+                state.onScreenOff {
+                    Log.d("HaasDiag", "onScreenOff: cancel active=${state.active != null}")
+                    session.cancel()
+                }
                 syncVisible()
                 inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
                 render()
@@ -76,14 +83,25 @@ class HaasInputMethodService : InputMethodService() {
             }
         }
     }
+    private val dictationToggleReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != HaasInputMethodService.ACTION_TOGGLE_DICTATION) return
+            Log.d("HaasDiag", "dictationToggleReceiver: state.active=${state.active != null} session.isActive=${session.isActive} processing=${state.active?.processing} canInteract=${canInteract()} isVirtualDisplay=${isVirtualDisplayEnvironment()} inputType=${currentInputEditorInfo?.inputType} originalEditorInfo=${state.originalEditorInfo != null}")
+            if (state.active != null || session.isActive) {
+                Log.d("HaasDiag", "dictationToggleReceiver: finish state.active=${state.active != null} session.isActive=${session.isActive} originalEditorInfo=${state.originalEditorInfo != null}")
+                session.finish()
+            } else if (state.active?.processing == true) {
+                Log.d("HaasDiag", "dictationToggleReceiver: recording was processing, keeping for commitVoice")
+            } else {
+                Log.d("HaasDiag", "dictationToggleReceiver: noActive state.active=${state.active != null} session.isActive=${session.isActive} originalEditorInfo=${state.originalEditorInfo != null}")
+            }
+        }
+    }
+    private var dictationToggleReceiverRegistered = false
+
     private val session by lazy(LazyThreadSafetyMode.NONE) {
         DictationSession(
             this,
-            onReady = {
-                if (voicePrefs.getBoolean(VoiceText.HAPTICS, true)) {
-                    inputView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                }
-            },
             onLevel = { level, _ ->
                 if (state.active?.processing == false) {
                     inputView?.findViewById<VoiceWaveView>(R.id.imeWaveView)?.pushLevel(level)
@@ -101,6 +119,7 @@ class HaasInputMethodService : InputMethodService() {
                     render(statusMessage = message)
                 } else syncDeviceState()
             },
+            deviceUnlocked = { isVirtualDisplayEnvironment() || isDictationUnlocked() },
         )
     }
 
@@ -121,6 +140,13 @@ class HaasInputMethodService : InputMethodService() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         screenReceiverRegistered = true
+        ContextCompat.registerReceiver(
+            this,
+            dictationToggleReceiver,
+            IntentFilter(HaasInputMethodService.ACTION_TOGGLE_DICTATION),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        dictationToggleReceiverRegistered = true
     }
 
     @SuppressLint("InflateParams")
@@ -181,14 +207,21 @@ class HaasInputMethodService : InputMethodService() {
             val recording = state.active
             when {
                 recording == null -> startDictation()
-                !recording.processing -> session.finish()
+                !recording.processing -> {
+                    Log.d("HaasDiag", "uiMicFinish: processing=${recording.processing} active=${state.active != null}")
+                    session.finish()
+                }
             }
         }
         mic.setOnTouchListener(::onMicTouch)
 
         view.findViewById<View>(R.id.imeCancelBtn).setOnClickListener {
-            if (state.active != null) cancelDictation(R.string.ime_status_cancelled)
-            else requestHideSelf(0)
+            if (state.active != null) {
+                Log.d("HaasDiag", "uiCancel: active=${state.active != null} processing=${state.active?.processing}")
+                cancelDictation(R.string.ime_status_cancelled)
+            } else {
+                requestHideSelf(0)
+            }
         }
         view.findViewById<View>(R.id.imeUndoBtn).setOnClickListener { undoVoice() }
         view.findViewById<View>(R.id.imeSwitchBtn).setOnClickListener {
@@ -238,9 +271,20 @@ class HaasInputMethodService : InputMethodService() {
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
-        clearPendingAnchor()
-        emojiState.close()
-        state.onStartInput(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1) { session.cancel() }
+        // Don't clear recording when returning to the original app (Termux:X11)
+        val originalPkg = (state.originalEditorInfo as? EditorRef)?.info?.packageName
+        val curPkg = info?.packageName
+        Log.d("HaasDiag", "onStartInput: curPkg=$curPkg originalPkg=$originalPkg matching=${curPkg == originalPkg}")
+        if (curPkg != originalPkg) {
+            clearPendingAnchor()
+            emojiState.close()
+            state.onStartInput(info?.initialSelStart ?: -1, info?.initialSelEnd ?: -1) {
+                Log.d("HaasDiag", "onStartInput: cancel active=${state.active != null}")
+                session.cancel()
+            }
+        } else {
+            Log.d("HaasDiag", "onStartInput: matching editor, keeping recording for commit")
+        }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -248,14 +292,22 @@ class HaasInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        clearPendingAnchor()
-        emojiState.close()
-        state.onStartInputView(
-            info?.initialSelStart ?: -1,
-            info?.initialSelEnd ?: -1,
-            isScreenInteractive(),
-            isKeyguardLocked(),
-        ) { session.cancel() }
+        val originalPkg = (state.originalEditorInfo as? EditorRef)?.info?.packageName
+        val curPkg = info?.packageName
+        Log.d("HaasDiag", "onStartInputView: curPkg=$curPkg originalPkg=$originalPkg matching=${curPkg == originalPkg}")
+        if (curPkg != originalPkg) {
+            clearPendingAnchor()
+            emojiState.close()
+            state.onStartInputView(
+                info?.initialSelStart ?: -1,
+                info?.initialSelEnd ?: -1,
+                isScreenInteractive(),
+                isKeyguardLocked(),
+            ) { session.cancel() }
+        } else {
+            Log.d("HaasDiag", "onStartInputView: matching editor, keeping recording for commit")
+            emojiState.close()
+        }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -292,6 +344,10 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        if (dictationToggleReceiverRegistered) {
+            dictationToggleReceiverRegistered = false
+            unregisterReceiver(dictationToggleReceiver)
+        }
         if (screenReceiverRegistered) {
             screenReceiverRegistered = false
             unregisterReceiver(screenReceiver)
@@ -375,28 +431,62 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     private fun startDictation() {
-        val target = currentTarget() ?: return
+        val target = currentTarget()
+        if (target == null) {
+            Log.d("HaasDiag", "startDictation: currentTarget() null — isLiveUnlocked=${isLiveUnlocked()} connection=${currentInputConnection != null} inputType=${currentInputEditorInfo?.inputType} isInteractive=${isScreenInteractive()} keyguardLocked=${isKeyguardLocked()}")
+            return
+        }
+        Log.d("HaasDiag", "startDictation: target active=${state.active != null} inputViewShown=$isInputViewShown")
         emojiState.close()
+        // Store editor reference before startDictation so it survives even when recording is null
+        Log.d("HaasDiag", "commitVoice: storing editor hash=${System.identityHashCode(target.editor)} package=${target.editor.info.packageName}")
+        state.lastKnownEditor = target.editor
         val recording = state.startDictation(
             target,
             sameEditor = sameEditor(target.editor),
             inputViewShown = isInputViewShown,
             startSession = { session.start() },
-        ) ?: return
+        ) ?: run {
+            Log.d("HaasDiag", "startDictation: state.startDictation returned null — sameEditor=${sameEditor(target.editor)} isCurrent=${state.isCurrent(target, sameEditor(target.editor), isInputViewShown)}")
+            if (session.rollback()) {
+                Log.d("HaasDiag", "startDictation: rolled back zombie state")
+            }
+            return
+        }
+        val started = session.start()
+        Log.d("HaasDiag", "startDictation: start()=$started")
         render()
 
         clearPendingAnchor()
         val task = Runnable {
             pendingAnchorTask = null
-            val ok = state.captureAnchor(
-                recording,
-                sameEditor = sameEditor(target.editor) && isLiveUnlocked(),
-                inputViewShown = isInputViewShown,
-                readSnapshot = { snapshot(target.editor.connection) },
-                cancelSession = { session.cancel() },
-            )
-            if (!ok) {
-                inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
+            val inputType = target.editor.info.inputType
+            val connAlive = target.editor.connection != null && currentInputConnection != null
+            val isVirtualDisplay = isVirtualDisplayEnvironment() && inputType == 0
+            val ok = try {
+                state.captureAnchor(
+                    recording,
+                    sameEditor = sameEditor(target.editor) && isLiveUnlocked(),
+                    inputViewShown = isInputViewShown,
+                    readSnapshot = { snapshot(target.editor.connection) },
+                    cancelSession = { if (!isVirtualDisplay) session.cancel() },
+                )
+            } catch (e: Exception) {
+                false
+            }
+            Log.d("HaasDiag", "captureAnchor: ok=$ok type=$inputType conn=$connAlive isVirtualDisplay=$isVirtualDisplay")
+            inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
+            val recordingEditor = recording?.target?.editor
+            if (ok) {
+                render()
+            } else if (isVirtualDisplay) {
+                Log.d("HaasDiag", "captureAnchor: virtual display inputType==0, storing editor for commit fallback")
+                render()
+            } else if (state.lastKnownEditor == null && recordingEditor != null) {
+                Log.d("HaasDiag", "captureAnchor: editor cleared by UI, storing recording.editor hash=${System.identityHashCode(recordingEditor)} package=${recordingEditor.info.packageName}")
+                state.lastKnownEditor = recordingEditor
+                render()
+            } else {
                 render(R.string.ime_status_editor_unavailable)
             }
         }
@@ -406,18 +496,71 @@ class HaasInputMethodService : InputMethodService() {
 
     private fun commitVoice(raw: String) {
         val activeTarget = state.active?.target
+        val currentConnection = currentInputConnection
+        val isInputViewShownAtCommit = isInputViewShown()
+        val isLiveUnlockedAtCommit = isLiveUnlocked()
+        Log.d("HaasDiag", "commitVoice: raw=\"$raw\" activeTarget=${activeTarget != null} connection=${currentConnection != null} isLiveUnlocked=$isLiveUnlockedAtCommit isInputViewShownAtCommit=$isInputViewShownAtCommit currentPkg=${currentInputEditorInfo?.packageName} inputType=${currentInputEditorInfo?.inputType}")
         val action = state.beginCommit(
             raw,
             sameEditor = activeTarget != null && isCurrent(activeTarget),
             inputViewShown = isInputViewShown,
             cancelSession = { session.cancel() },
         )
+        // When action is Ignore but connection exists, try to re-acquire target
+        if (action is ImeCommitAction.Ignore && currentConnection != null) {
+            Log.d("HaasDiag", "commitVoice: Ignore but connection exists, re-acquiring target")
+            val reAcquired = currentTarget()
+            Log.d("HaasDiag", "commitVoice: reAcquired=${reAcquired != null} currentConnection=${currentConnection != null}")
+            if (reAcquired != null) {
+                val conn = reAcquired.editor.connection
+                Log.d("HaasDiag", "commitVoice: reAcquired conn=${conn != null}")
+                if (conn != null) {
+                    commitTextDirectly(conn, raw)
+                    return
+                }
+            }
+            // Fallback: use currentInputConnection directly (termux-x11 path)
+            if (currentInputEditorInfo != null) {
+                // Try: recording editor → lastKnownEditor → originalEditorInfo (persists across clear)
+                val originalEditor = activeTarget?.editor
+                    ?: (state.lastKnownEditor ?: (state.originalEditorInfo as? EditorRef))
+                Log.d("HaasDiag", "commitVoice: read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)} origEditorHash=${System.identityHashCode(activeTarget?.editor)} originalEditorInfo=${state.originalEditorInfo != null}")
+                val origPackage = originalEditor?.info?.packageName
+                val origFieldId = originalEditor?.info?.fieldId
+                val curPackage = currentInputEditorInfo?.packageName
+                val curFieldId = currentInputEditorInfo?.fieldId
+                val originalFromPersisted = originalEditor == null && state.originalEditorInfo != null
+                if (origPackage != curPackage || origFieldId != curFieldId) {
+                    val fallbackEditor = state.lastKnownEditor
+                    val hasFallback = fallbackEditor != null
+                    // When persisted editor info exists but doesn't match current, try current editor if it supports dictation
+                    if (originalFromPersisted && allowsDictation(currentInputEditorInfo)) {
+                        Log.d("HaasDiag", "commitVoice: persisted origPkg=$origPackage curPkg=$curPackage curField=$curFieldId, trying current editor")
+                    } else {
+                        Log.d("HaasDiag", "commitVoice: editor mismatch origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
+                        return
+                    }
+                }
+                Log.d("HaasDiag", "commitVoice: direct fallback using currentInputConnection")
+                commitTextDirectly(currentConnection!!, raw)
+                return
+            }
+        }
+        Log.d("HaasDiag", "commitVoice: action=${action::class.simpleName}")
         val ready = when (action) {
-            ImeCommitAction.Ignore, ImeCommitAction.Deferred -> return
+            ImeCommitAction.Ignore, ImeCommitAction.Deferred -> {
+                Log.d("HaasDiag", "commitVoice: skipping action=$action activeTarget=${activeTarget != null} connection=${currentConnection != null}")
+                // Force end session even if commit is skipped
+                forceEndSession()
+                render(R.string.ime_status_no_voice)
+                return
+            }
             ImeCommitAction.EditorChanged -> {
                 clearPendingAnchor()
                 inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
                 render(R.string.ime_status_editor_changed)
+                Log.d("HaasDiag", "commitVoice: EditorChanged")
+                forceEndSession()
                 return
             }
             is ImeCommitAction.Ready -> action
@@ -425,17 +568,67 @@ class HaasInputMethodService : InputMethodService() {
 
         val target = ready.target
         val anchor = ready.anchor
+        Log.d("HaasDiag", "commitVoice: Ready target=${target != null} anchor=${anchor != null} isCurrentTarget=${if (target != null) isCurrent(target) else "N/A"}")
         val formatted = VoiceText.format(this, ready.raw)
         val text = if (allowsNewline(target.editor.info)) formatted else formatted.lineSequence().joinToString(" ")
         if (text.isBlank()) {
+            Log.d("HaasDiag", "commitVoice: text.isBlank()")
             render(R.string.ime_status_no_voice)
+            forceEndSession()
             return
         }
 
         val connection = target.editor.connection
-        if (anchor.start > Int.MAX_VALUE - text.length || snapshot(connection) != anchor || !isCurrent(target)) {
-            render(R.string.ime_status_editor_changed)
-            return
+        if (anchor != null) {
+            if (anchor.start > Int.MAX_VALUE - text.length || snapshot(connection) != anchor || !isCurrent(target)) {
+                render(R.string.ime_status_editor_changed)
+                forceEndSession()
+                return
+            }
+        } else {
+            if (currentInputConnection != null) {
+                // Try: target.editor → state.lastKnownEditor → state.originalEditorInfo (persists)
+                val originalEditor = target.editor
+                    ?: (state.lastKnownEditor ?: (state.originalEditorInfo as? EditorRef))
+                Log.d("HaasDiag", "commitVoice: no-anchor read lastKnownEditor hash=${System.identityHashCode(state.lastKnownEditor)} originalEditorInfo=${state.originalEditorInfo != null}")
+                val origPackage = originalEditor?.info?.packageName
+                val origFieldId = originalEditor?.info?.fieldId
+                val curPackage = currentInputEditorInfo?.packageName
+                val curFieldId = currentInputEditorInfo?.fieldId
+                val originalFromPersisted = originalEditor == null && state.originalEditorInfo != null
+                if (origPackage != curPackage || origFieldId != curFieldId) {
+                    val fallbackEditor = state.lastKnownEditor
+                    val hasFallback = fallbackEditor != null
+                    // When persisted editor info exists but doesn't match current, try current editor if it supports dictation
+                    if (originalFromPersisted && allowsDictation(currentInputEditorInfo)) {
+                        Log.d("HaasDiag", "commitVoice: (no-anchor) persisted origPkg=$origPackage curPkg=$curPackage curField=$curFieldId, trying current editor")
+                    } else {
+                        Log.d("HaasDiag", "commitVoice: editor mismatch (no-anchor) origPkg=$origPackage origField=$origFieldId curPkg=$curPackage curField=$curFieldId hasFallback=$hasFallback origFromPersisted=$originalFromPersisted${if (hasFallback) " fallbackPkg=${fallbackEditor.info.packageName}" else ""}, skipping")
+                        forceEndSession()
+                        return
+                    }
+                }
+                Log.d("HaasDiag", "commitVoice: no anchor but connection exists, re-acquiring target")
+                val reAcquired = currentTarget()
+                if (reAcquired != null) {
+                    val reAcquiredConnection = reAcquired.editor.connection
+                    Log.d("HaasDiag", "commitVoice: reAcquired connection=${reAcquiredConnection != null}")
+                    if (reAcquiredConnection != null) {
+                        val committed = batchEdit(reAcquiredConnection) {
+                            reAcquiredConnection.commitText(text, 1)
+                        }
+                        Log.d("HaasDiag", "commitVoice: reAcquired committed=$committed")
+                        render(R.string.ime_status_inserted)
+                        forceEndSession()
+                        return
+                    }
+                }
+            }
+            if (!isCurrent(target)) {
+                render(R.string.ime_status_editor_changed)
+                forceEndSession()
+                return
+            }
         }
 
         state.clearUndo()
@@ -444,11 +637,121 @@ class HaasInputMethodService : InputMethodService() {
         }
         if (!committed) {
             render(R.string.ime_status_insert_failed)
+        }
+        forceEndSession()
+        render(R.string.ime_status_inserted)
+    }
+
+    private fun forceEndSession() {
+        Log.d("HaasDiag", "forceEndSession: session.end")
+        session.finish()
+        inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
+    }
+
+    private fun forceEndSessionWithStatus(statusId: Int) {
+        forceEndSession()
+        render(statusId)
+    }
+
+    private fun commitTextDirectly(connection: InputConnection, raw: String) {
+        val mainThread = Looper.myLooper() == Looper.getMainLooper()
+        val connHash = System.identityHashCode(connection)
+        val sameConn = currentInputConnection === connection
+        val editorInfo = currentInputEditorInfo
+        val inputViewShownAtCommit = isInputViewShown()
+        Log.d("HaasDiag", "commitTextDirectly: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${editorInfo?.packageName} fieldId=${editorInfo?.fieldId} inputType=${editorInfo?.inputType} isInputViewShown=$inputViewShownAtCommit raw=\"$raw\"")
+
+        // Termux:X11 test injection mode (flag: VoiceText.TERMUX_X11_INJECT_MODE = "commit" or "clipboard_paste")
+        val isTermuxX11 = editorInfo?.packageName == "com.termux.x11"
+        val injectMode = if (isTermuxX11) (voicePrefs.getString(VoiceText.TERMUX_X11_INJECT_MODE, null) ?: "clipboard_paste") else null
+        Log.d("HaasDiag", "commitTextDirectly: isTermuxX11=$isTermuxX11 injectMode=$injectMode inputViewShown=$inputViewShownAtCommit")
+
+        if (isTermuxX11 && injectMode != null) {
+            when (injectMode) {
+                "commit" -> injectByCommit(connection, raw, inputViewShownAtCommit)
+                "clipboard_paste" -> injectByClipboardPaste(connection, raw, inputViewShownAtCommit)
+                else -> Log.d("HaasDiag", "commitTextDirectly: unknown injectMode=$injectMode, falling through")
+            }
             return
         }
-
-        if (isCurrent(target)) state.recordUndo(target, anchor, text)
+        // When input view is hidden (e.g. Termux:X11 virtual display), show it first
+        // so the app renders the committed text immediately
+        if (!inputViewShownAtCommit) {
+            Log.d("HaasDiag", "commitTextDirectly: input view hidden, requesting show before commit")
+            requestShowSelf(0)
+        }
+        val finishOk = connection.finishComposingText()
+        val formatted = VoiceText.format(this, raw)
+        val text = if (formatted != null && formatted.isNotEmpty()) {
+            Log.d("HaasDiag", "commitTextDirectly: formatted=\"$formatted\"")
+            if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
+        } else {
+            Log.d("HaasDiag", "commitTextDirectly: formatted is null/empty")
+            raw
+        }
+        val commitOk = connection.commitText(text, 1)
+        Log.d("HaasDiag", "commitTextDirectly: finishComposingText=$finishOk commitText=$commitOk text=\"$text\"")
         render(R.string.ime_status_inserted)
+        // When input view was hidden, delay forceEndSession to give onStartInputView time to complete
+        if (!inputViewShownAtCommit) {
+            mainHandler.postDelayed({ forceEndSession() }, 100)
+        } else {
+            forceEndSession()
+        }
+    }
+
+    private fun injectByCommit(connection: InputConnection, raw: String, inputViewShown: Boolean) {
+        val formatted = VoiceText.format(this, raw)
+        val text = if (formatted != null && formatted.isNotEmpty()) {
+            Log.d("HaasDiag", "injectByCommit: formatted=\"$formatted\"")
+            if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
+        } else {
+            Log.d("HaasDiag", "injectByCommit: formatted is null/empty")
+            raw
+        }
+        val finishOk = connection.finishComposingText()
+        val commitOk = connection.commitText(text, 1)
+        Log.d("HaasDiag", "injectByCommit: finishComposingText=$finishOk commitText=$commitOk text=\"$text\" inputViewShown=$inputViewShown")
+        render(R.string.ime_status_inserted)
+        forceEndSession()
+    }
+
+    private fun injectByClipboardPaste(connection: InputConnection, raw: String, inputViewShown: Boolean) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val originalClip = clipboard.primaryClip
+        val originalItem = originalClip?.getItemAt(0)?.text
+
+        val formatted = VoiceText.format(this, raw)
+        val text = if (formatted != null && formatted.isNotEmpty()) {
+            Log.d("HaasDiag", "injectByClipboardPaste: formatted=\"$formatted\"")
+            if (allowsNewline(currentInputEditorInfo)) formatted else formatted.lineSequence().joinToString(" ")
+        } else {
+            Log.d("HaasDiag", "injectByClipboardPaste: formatted is null/empty")
+            raw
+        }
+
+        // Set voice text to clipboard, paste, then restore original after delay
+        // (Termux:X11 reads clipboard asynchronously)
+        val clip = ClipData.newPlainText("haas_voice", text)
+        clipboard.setPrimaryClip(clip)
+        val pasteOk = connection.performContextMenuAction(android.R.id.paste)
+        Log.d("HaasDiag", "injectByClipboardPaste: pasteAction=$pasteOk text=\"$text\" inputViewShown=$inputViewShown")
+        render(R.string.ime_status_inserted)
+
+        // Restore original clipboard after 500ms delay (non-blocking)
+        mainHandler.postDelayed({
+            try {
+                if (originalItem != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", originalItem))
+                } else {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("haas_restored", ""))
+                }
+                Log.d("HaasDiag", "injectByClipboardPaste: clipboard restored (delayed 500ms)")
+            } catch (_: Exception) {
+                Log.d("HaasDiag", "injectByClipboardPaste: delayed restore failed")
+            }
+        }, 500)
+        forceEndSession()
     }
 
     private fun undoVoice() {
@@ -517,7 +820,16 @@ class HaasInputMethodService : InputMethodService() {
     }
 
     private fun currentTarget(): ImeTarget<EditorRef>? {
-        if (!isLiveUnlocked()) return null
+        val liveUnlocked = isLiveUnlocked()
+        val hasInfo = currentInputEditorInfo != null
+        val hasConnection = currentInputConnection != null
+        if (!liveUnlocked) Log.d("HaasDiag", "currentTarget: null isLiveUnlocked=$liveUnlocked")
+        if (!hasInfo) Log.d("HaasDiag", "currentTarget: null noEditorInfo")
+        if (!hasConnection) Log.d("HaasDiag", "currentTarget: null noConnection")
+        if (liveUnlocked && hasInfo && hasConnection) {
+            Log.d("HaasDiag", "currentTarget: OK info=${hasInfo} connection=${hasConnection}")
+        }
+        if (!liveUnlocked) return null
         val info = currentInputEditorInfo ?: return null
         val connection = currentInputConnection ?: return null
         return state.createTarget(
@@ -531,6 +843,11 @@ class HaasInputMethodService : InputMethodService() {
     private fun isCurrent(target: ImeTarget<EditorRef>): Boolean =
         isLiveUnlocked() && state.isCurrent(target, sameEditor(target.editor), isInputViewShown)
 
+    private fun isCurrentTarget(connection: InputConnection?, target: ImeTarget<EditorRef>?): Boolean {
+        if (connection == null || target == null) return false
+        return isLiveUnlocked() && currentInputConnection === target.editor.connection
+    }
+
     private fun sameEditor(editor: EditorRef): Boolean =
         currentInputEditorInfo === editor.info && currentInputConnection === editor.connection &&
             allowsDictation(editor.info)
@@ -541,11 +858,23 @@ class HaasInputMethodService : InputMethodService() {
     private fun allowsNewline(info: EditorInfo?): Boolean =
         info != null && allowsDictation(info) && info.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
 
-    private fun isScreenInteractive(): Boolean =
-        getSystemService(PowerManager::class.java)?.isInteractive == true
+    private fun isScreenInteractive(): Boolean {
+        val interactive = getSystemService(PowerManager::class.java)?.isInteractive == true
+        if (isVirtualDisplayEnvironment() && !interactive) {
+            android.util.Log.d("HaasDiag", "isScreenInteractive: false in virtual display, relaxing")
+        }
+        return interactive || isVirtualDisplayEnvironment()
+    }
 
-    private fun isKeyguardLocked(): Boolean =
-        getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
+    private fun isKeyguardLocked(): Boolean {
+        val locked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
+        if (isVirtualDisplayEnvironment() && locked) {
+            android.util.Log.d("HaasDiag", "isKeyguardLocked: true in virtual display, relaxing")
+        }
+        return locked && !isVirtualDisplayEnvironment()
+    }
+
+    private fun isVirtualDisplayEnvironment(): Boolean = currentInputEditorInfo?.inputType == 0
 
     private fun isLiveUnlocked(): Boolean =
         state.isUnlocked && isScreenInteractive() && !isKeyguardLocked()
@@ -564,7 +893,10 @@ class HaasInputMethodService : InputMethodService() {
             clearPendingAnchor()
             emojiState.close()
         }
-        state.onDeviceStateChanged(interactive, locked) { session.cancel() }
+        state.onDeviceStateChanged(interactive, locked) {
+            Log.d("HaasDiag", "onDeviceStateChanged: cancel active=${state.active != null}")
+            session.cancel()
+        }
         syncVisible()
         if (!state.isUnlocked) inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -579,7 +911,13 @@ class HaasInputMethodService : InputMethodService() {
         val target = currentTarget() ?: return
         state.clearUndo()
         cancelDictation()
-        if (isCurrent(target)) action(target.editor.connection)
+        val connection = target.editor.connection
+        val mainThread = Looper.myLooper() == Looper.getMainLooper()
+        val connHash = System.identityHashCode(connection)
+        val sameConn = currentInputConnection === connection
+        val info = currentInputEditorInfo
+        Log.d("HaasDiag", "edit: mainThread=$mainThread hash=$connHash sameConn=$sameConn package=${info?.packageName} fieldId=${info?.fieldId} inputType=${info?.inputType} imeOptions=${info?.imeOptions}")
+        if (isCurrent(target)) action(connection)
     }
 
     private fun deleteBackward() {
@@ -746,7 +1084,10 @@ class HaasInputMethodService : InputMethodService() {
     private fun leaveInput() {
         clearPendingAnchor()
         emojiState.close()
-        state.onLeaveInput { session.cancel() }
+        state.onLeaveInput {
+            Log.d("HaasDiag", "onLeaveInput: cancel active=${state.active != null}")
+            session.cancel()
+        }
         syncVisible()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
@@ -755,7 +1096,10 @@ class HaasInputMethodService : InputMethodService() {
     private fun resetInput() {
         clearPendingAnchor()
         emojiState.close()
-        state.reset { session.cancel() }
+        state.reset {
+            Log.d("HaasDiag", "reset: cancel active=${state.active != null}")
+            session.cancel()
+        }
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
         render()
     }
@@ -763,7 +1107,10 @@ class HaasInputMethodService : InputMethodService() {
     private fun cancelDictation(@StringRes statusId: Int? = null) {
         clearPendingAnchor()
         inputView?.findViewById<View>(R.id.imeMicBtn)?.isPressed = false
-        state.cancelDictation { session.cancel() }
+        state.cancelDictation {
+            Log.d("HaasDiag", "cancelDictation: cancel active=${state.active != null}")
+            session.cancel()
+        }
         render(statusId)
     }
 

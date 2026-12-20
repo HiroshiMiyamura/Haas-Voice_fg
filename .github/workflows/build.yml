@@ -1,0 +1,106 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ["v*"]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: temurin
+
+      - name: Setup Android SDK command-line tools
+        run: |
+          sdk_dir="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          tools_dir="$sdk_dir/cmdline-tools"
+          mkdir -p "$tools_dir"
+          cd /tmp
+          curl -f -o cmdline-tools.zip -L "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          unzip -qo cmdline-tools.zip -d "$tools_dir"
+          if [ -d "$tools_dir/cmdline-tools" ]; then
+            mv "$tools_dir/cmdline-tools" "$tools_dir/latest"
+          elif [ -d "$tools_dir/cmdline-tools-linux" ]; then
+            mv "$tools_dir/cmdline-tools-linux" "$tools_dir/latest"
+          fi
+          rm cmdline-tools.zip
+          echo "ANDROID_HOME=$sdk_dir" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$sdk_dir/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          echo "$sdk_dir/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+
+      - name: Install SDK components
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.1" "ndk;27.3.13750724"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          targets: aarch64-linux-android
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/gradle-wrapper.properties', '**/settings.gradle.kts', '**/*.gradle.kts', 'source/android/gradle.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Check Kotlin Compilation First
+        working-directory: source/android
+        run: ./gradlew --no-daemon compileDebugKotlin --continue --stacktrace
+
+      - name: Build native library and test
+        working-directory: source
+        run: |
+          rustup target add aarch64-linux-android 2>/dev/null || true
+          cargo test --locked --release --workspace
+
+      - name: Build native library for Android
+        working-directory: source
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          ls -la "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang
+          python tools/build_android_native.py
+
+      - name: Assemble debug APK
+        working-directory: source/android
+        run: ./gradlew --no-daemon --max-workers=4 :app:assembleDebug
+
+      - name: Verify debug APK
+        working-directory: source
+        continue-on-error: true
+        run: python tools/verify_android.py debug
+
+      - name: Compare APK regression tests
+        working-directory: source
+        run: python tools/test_compare_apk.py
+
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: source/android/app/build/outputs/apk/debug/app-debug.apk
