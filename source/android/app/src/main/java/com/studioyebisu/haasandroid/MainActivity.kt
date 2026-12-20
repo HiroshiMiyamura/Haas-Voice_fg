@@ -380,7 +380,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun importModel(uri: Uri?) {
-        if (uri != null) ModelSetup.shared.import(applicationContext, uri)
+        ModelSetup.shared.install(applicationContext, uri)
     }
 
     private fun showWordCount() {

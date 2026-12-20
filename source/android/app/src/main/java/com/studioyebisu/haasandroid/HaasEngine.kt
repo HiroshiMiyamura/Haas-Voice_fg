@@ -8,12 +8,12 @@ import java.util.concurrent.Executors
 
 object HaasEngine {
     const val DEFAULT_THREADS = 6
-    const val MODEL_FILENAME = "haas-ja-ternary.safetensors"
+    const val MODEL_FILENAME = "haas-ja-v1.5-ternary.safetensors"
     const val MODEL_URL =
-        "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors"
+        "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit/resolve/fcf26b08e09086a101995644c6d29cfc28cf9563/output/haas-ja-ternary.safetensors"
     const val EXPECTED_SHA256 =
-        "d213d05ce39b86a345ed165eec036d3620b040c0945ca66508297b98d3b5d84f"
-    const val EXPECTED_BYTES = 174_627_045L
+        "7336e3c5430803d504587f0365b16488f444116f6c6b8f087c57ceb62f0ab1c7"
+    const val EXPECTED_BYTES = 176_211_094L
     internal const val NOT_FOUND = "Model file not found"
     internal const val UNVERIFIED = "Model verification failed"
     internal const val LOAD_FAILED = "Model load failed"

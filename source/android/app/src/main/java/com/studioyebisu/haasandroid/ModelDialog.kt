@@ -50,12 +50,7 @@ internal class ModelDialog(private val owner: MainActivity, private val pickFile
             .setMessage(message)
             .setNegativeButton("戻る") { _, _ -> show() }
         if (!busy && !active) {
-            if (installed) {
-                dialog.setPositiveButton("切り替える") { _, _ -> request(setup.switch(owner, variant)) }
-                if (variant.offered) dialog.setNeutralButton("再取得") { _, _ -> request(setup.download(owner, variant)) }
-            } else {
-                dialog.setPositiveButton("ダウンロード") { _, _ -> request(setup.download(owner, variant)) }
-            }
+            dialog.setPositiveButton("ダウンロード") { _, _ -> request(setup.install(owner, null)) }
         }
         dialog.show()
     }
