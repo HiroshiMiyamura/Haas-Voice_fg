@@ -358,7 +358,7 @@ class FloatingVoiceService : Service() {
     /** Auto-store text to clipboard on inference completion (default ON, clipboard_only mode).
      *  Runs on main thread immediately after complete(): before cleaning up. */
     private fun autoClipText(text: String) {
-        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_CLIP_MODE, "clipboard_only")
+        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
         if (mode != "clipboard_only" && mode != "clipboard_and_paste") return
         val ok = VoiceText.copy(this, text)
         Log.d("HaasDiag", "FloatingVoiceService.autoClipText: text=\"$text\" mode=$mode autoClipped=$ok")
@@ -370,11 +370,11 @@ class FloatingVoiceService : Service() {
      *   - clipboard_only (default): only store to clipboard (no paste)
      *   - clipboard_and_paste: copy + attempt paste via AccessibilityService
      * Logs: autoPasteMode, pasteTargetPkg, pasteAttempted, pasteResult, pasteError.
+     * Termux:X11 fallback: when com.termux.x11 is the target and standard paste fails,
+     *   tries clipboard copy + performContextMenuAction via direct ClipboardManager.
      */
     private fun triggerAutoPaste(text: String) {
         val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
-        // Return early if not in clipboard_and_paste mode
-        if (mode != "clipboard_and_paste") return
         val pasteTargetPkg = getCurrentActivePackage()
         val pasteAttempted = mode != "clipboard_only" && pasteTargetPkg != null
         var pasteResult: String? = null
@@ -382,11 +382,18 @@ class FloatingVoiceService : Service() {
 
         if (pasteAttempted) {
             try {
-                // Try AccessibilityService paste (FloatingVoiceService is Service, not InputMethodService)
                 val acService = HaasAccessibilityService.instance
                 if (acService != null && acService.editing) {
-                    // Send paste via AccessibilityService with correct session
-                    pasteResult = trySendPasteViaAccessibility(acService)
+                    val standardResult = trySendPasteViaAccessibility(acService)
+                    if (standardResult in listOf("pasted", "no_connection")) {
+                        // Standard path result (success or no session-based connection)
+                        pasteResult = standardResult
+                    } else if (pasteTargetPkg == "com.termux.x11") {
+                        // Standard path failed for Termux:X11, try fallback
+                        pasteResult = trySendTermuxX11FallbackPaste(acService, text)
+                    } else {
+                        pasteResult = standardResult
+                    }
                 } else {
                     pasteResult = "no_editing_target"
                 }
@@ -408,6 +415,40 @@ class FloatingVoiceService : Service() {
         return if (input != null) {
             try {
                 input.performContextMenuAction(android.R.id.paste)
+                "pasted"
+            } catch (_: RuntimeException) {
+                "paste_failed"
+            }
+        } else {
+            "no_connection"
+        }
+    }
+
+    /**
+     * Termux:X11 fallback: bypass session-based connection.
+     * Sets text to clipboard, then gets currentInputConnection via reflection
+     * from the InputMethod (declared in AccessibilityService) and pastes.
+     * Returns: "pasted", "no_connection", "clip_copy_failed", or "paste_failed".
+     */
+    private fun trySendTermuxX11FallbackPaste(acService: HaasAccessibilityService, text: String): String {
+        // Step 1: copy to clipboard
+        val clipCopied = VoiceText.copy(this, text)
+        if (!clipCopied) return "clip_copy_failed"
+
+        // Step 2: get currentInputConnection via reflection (InputMethod is a field of AccessibilityService)
+        val conn = try {
+            val inputMethodField = acService::class.java.superclass.getDeclaredField("inputMethod").apply {
+                isAccessible = true
+            }
+            val inputMethod = inputMethodField.get(acService) as? android.view.inputmethod.InputMethod
+            inputMethod?.currentInputConnection
+        } catch (_: Exception) {
+            null
+        }
+
+        return if (conn != null) {
+            try {
+                conn.performContextMenuAction(android.R.id.paste)
                 "pasted"
             } catch (_: RuntimeException) {
                 "paste_failed"
