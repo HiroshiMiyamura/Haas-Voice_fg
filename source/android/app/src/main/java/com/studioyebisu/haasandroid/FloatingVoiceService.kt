@@ -436,13 +436,17 @@ class FloatingVoiceService : Service() {
         if (!clipCopied) return "clip_copy_failed"
 
         // Step 2: get currentInputConnection via reflection (InputMethod is a field of AccessibilityService)
-        val conn = try {
-            val inputMethodField = acService::class.java.superclass.getDeclaredField("inputMethod").apply {
-                isAccessible = true
+        val conn = if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                val inputMethodField = acService::class.java.superclass.getDeclaredField("inputMethod").apply {
+                    isAccessible = true
+                }
+                val inputMethod = inputMethodField.get(acService) as? android.view.inputmethod.InputMethod
+                inputMethod?.getCurrentConnection()
+            } catch (_: Exception) {
+                null
             }
-            val inputMethod = inputMethodField.get(acService) as? android.view.inputmethod.InputMethod
-            inputMethod?.currentInputConnection
-        } catch (_: Exception) {
+        } else {
             null
         }
 
