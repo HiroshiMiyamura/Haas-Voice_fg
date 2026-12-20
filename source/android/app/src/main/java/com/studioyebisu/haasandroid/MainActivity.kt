@@ -117,7 +117,6 @@ class MainActivity : AppCompatActivity() {
             }
             false
         }
-        }
         val openUpdates = View.OnClickListener {
             startActivity(Intent(this, UpdateActivity::class.java))
         }
