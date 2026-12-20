@@ -321,7 +321,13 @@ class FloatingVoiceService : Service() {
         val stoppedAtLocal = stoppedAt
         val recognitionMs = SystemClock.elapsedRealtime() - stoppedAtLocal
         val destination = (state as? State.Processing)?.destination ?: return
-        val text = VoiceText.format(this, raw)
+        val text = VoiceText.format(this, raw).let { formatted ->
+            if (voicePrefs.getBoolean(VoiceText.FLOATING_FILLER_REMOVAL, false)) {
+                FillerFilter.apply(formatted)
+            } else {
+                formatted
+            }
+        }
         if (text.isBlank()) return notice("聞き取れませんでした")
         // Auto-clipboard: store text immediately on main thread (default ON, clipboard_only mode)
         autoClipText(text)
