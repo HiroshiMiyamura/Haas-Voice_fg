@@ -43,7 +43,7 @@ class HaasAccessibilityService : AccessibilityService() {
     )
 
     private val main = Handler(Looper.getMainLooper())
-    private val editor = DirectEditor()
+    internal val editor = DirectEditor()
     private var readingField = false
     internal fun owns(stamp: DirectEditor.Stamp) = instance === this && editor.stamp == stamp
     internal val editing get() = editor.editing
@@ -110,7 +110,7 @@ class HaasAccessibilityService : AccessibilityService() {
         isDictationUnlocked() && !HaasInputMethodService.visible
 
     @RequiresApi(33)
-    private fun connection(session: Long): InputMethod.AccessibilityInputConnection? {
+    internal fun connection(session: Long): InputMethod.AccessibilityInputConnection? {
         if (session != editor.stamp.session || !unlocked() || !editor.canRead()) return null
         val method = inputMethod ?: return null
         if (!method.currentInputStarted) return null
