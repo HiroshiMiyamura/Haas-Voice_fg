@@ -375,13 +375,12 @@ class FloatingVoiceService : Service() {
                 // Try AccessibilityService paste first (if available and editing)
                 val acService = HaasAccessibilityService.instance
                 if (acService != null && acService.editing) {
-                    // Send paste via AccessibilityService with current session
+                    // Send paste via AccessibilityService with correct session
                     sendPasteViaAccessibility(acService)
                     pasteResult = "sent"
                 } else {
-                    // Fallback: try to paste via current InputConnection (IME mode)
-                    pasteResult = tryPasteViaCurrentConnection(text)
-                    if (pasteResult == null) pasteResult = "no_target"
+                    // No editing target (FloatingVoiceService is not InputMethodService)
+                    pasteResult = "no_target"
                 }
             } catch (e: RuntimeException) {
                 pasteError = e.message ?: "paste_exception"
@@ -404,17 +403,6 @@ class FloatingVoiceService : Service() {
             } catch (_: RuntimeException) {
                 // ignore
             }
-        }
-    }
-
-    /** Attempt to paste via current InputConnection (for IME mode). */
-    private fun tryPasteViaCurrentConnection(text: String): String? {
-        val connection = currentInputConnection ?: return null
-        return try {
-            connection.performContextMenuAction(android.R.id.paste)
-            "pasted"
-        } catch (_: RuntimeException) {
-            "paste_failed"
         }
     }
 
