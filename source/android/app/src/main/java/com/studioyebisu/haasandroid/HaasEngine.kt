@@ -115,6 +115,18 @@ object HaasEngine {
         return loadVerifiedLocked(filesDir, file, MODEL_FILENAME, EXPECTED_BYTES, "")
     }
 
+    fun forceLoad(context: Context, file: File): LoadResult {
+        synchronized(loadLock) {
+            val filesDir = context.filesDir
+            return loadVerifiedLocked(filesDir, file)
+        }
+    }
+
+    internal fun loadVerifiedLocked(
+        filesDir: File,
+        file: File,
+    ): LoadResult = loadVerifiedLocked(filesDir, file, MODEL_FILENAME, EXPECTED_BYTES, "")
+
     internal fun loadVerifiedLocked(
         filesDir: File,
         file: File,
