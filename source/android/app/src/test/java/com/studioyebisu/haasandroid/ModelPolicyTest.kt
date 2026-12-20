@@ -15,25 +15,31 @@ import org.junit.rules.TemporaryFolder
 class ModelPolicyTest {
     @get:Rule val files = TemporaryFolder()
 
-    private val modelName = HaasEngine.MODEL_FILENAME
+    private val modelName = ModelVariant.V15_TERNARY.filename
     private val validBytes = "abc".toByteArray()
     private val validHash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
     @Test fun allowsOnlyFixedHttpsRepositoryAndTrustedHuggingFaceDeliveryRedirects() {
-        assertTrue(ModelPolicy.isAllowedInitialUri(ModelPolicy.modelUri))
+        val repo = "huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit/resolve"
+        val pinned = "https://$repo/fcf26b08e09086a101995644c6d29cfc28cf9563/output"
+        assertTrue(ModelPolicy.isAllowedInitialUri(URI("$pinned/haas-ja-ternary.safetensors")))
+        assertTrue(ModelPolicy.isAllowedInitialUri(URI("$pinned/haas-ja-q4.safetensors")))
         for (badInitial in listOf(
-            "http://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors",
-            "https://huggingface.co/other/repo/resolve/main/haas-ja-ternary.safetensors",
-            "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors?download=1",
-            "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors#frag",
-            "https://cdn-lfs.hf.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors",
+            "http://$repo/fcf26b08e09086a101995644c6d29cfc28cf9563/output/haas-ja-q4.safetensors",
+            "https://$repo/main/output/haas-ja-q4.safetensors",
+            "https://$repo/fcf26b08e09086a101995644c6d29cfc28cf9563/output/other.safetensors",
+            "https://huggingface.co/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/resolve/main/haas-ja-ternary.safetensors",
+            "https://huggingface.co/other/repo/resolve/fcf26b08e09086a101995644c6d29cfc28cf9563/output/haas-ja-q4.safetensors",
+            "$pinned/haas-ja-q4.safetensors?download=true",
+            "$pinned/haas-ja-q4.safetensors#frag",
+            "https://cdn-lfs.hf.co/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit/resolve/fcf26b08e09086a101995644c6d29cfc28cf9563/output/haas-ja-q4.safetensors",
         )) {
             assertFalse(badInitial, ModelPolicy.isAllowedInitialUri(URI(badInitial)))
         }
 
-        val base = ModelPolicy.modelUri
+        val base = URI("$pinned/haas-ja-q4.safetensors")
         for (allowedRedirect in listOf(
-            "/api/resolve-cache/models/StudioYebisu-ship-it/Haas-ja-v1.0-Ternary/blob",
+            "/api/resolve-cache/models/StudioYebisu-ship-it/Haas-ja-v1.5-Ternary-4bit/blob",
             "https://huggingface.co:443/api/resolve-cache/blob",
             "https://cdn-lfs.hf.co/repos/blob?sig=1",
             "https://cdn-lfs-us-1.hf.co/repos/blob",

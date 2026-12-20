@@ -1,7 +1,7 @@
 use half::f16;
 use rayon::prelude::*;
 
-use crate::safetensors::{Int8Matrix, PackedTernaryRef};
+use crate::safetensors::{Int8Matrix, PackedMatrixRef, Packing};
 
 const fn build_base3_lut() -> [[i8; 5]; 256] {
     let mut lut = [[0i8; 5]; 256];
@@ -51,33 +51,48 @@ pub fn unpack_row_i8(packed: &[u8], row: usize, in_dim: usize, codes: &mut [i8])
     }
 }
 
-/// Unpack one ternary matrix row (`in_dim` elements, `group` = 32) on the fly into `f32`.
+/// Unpack one packed matrix row (`in_dim` elements) on the fly into `f32`.
 #[inline]
 pub fn unpack_row_f32(
     packed: &[u8],
     scales_bytes: &[u8],
     row: usize,
     in_dim: usize,
-    group: usize,
+    packing: Packing,
     out: &mut [f32],
 ) {
+    let group = packing.group();
     debug_assert_eq!(out.len(), in_dim);
-    debug_assert_eq!(group, 32);
-    debug_assert_eq!(in_dim % 32, 0);
+    debug_assert_eq!(in_dim % group, 0);
 
-    let groups_per_row = in_dim / 32;
-    let scale_base = row * groups_per_row;
-    let mut codes = [0i8; 4096];
-    debug_assert!(in_dim <= codes.len());
-    unpack_row_i8(packed, row, in_dim, &mut codes[..in_dim]);
-
-    for g in 0..groups_per_row {
+    let scale_base = row * (in_dim / group);
+    let scale = |g: usize| {
         let sb = (scale_base + g) * 2;
-        let scale = f16::from_le_bytes([scales_bytes[sb], scales_bytes[sb + 1]]).to_f32();
-        let src = &codes[g * 32..(g + 1) * 32];
-        let dst = &mut out[g * 32..(g + 1) * 32];
-        for i in 0..32 {
-            dst[i] = (src[i] as f32) * scale;
+        f16::from_le_bytes([scales_bytes[sb], scales_bytes[sb + 1]]).to_f32()
+    };
+    match packing {
+        Packing::Ternary => {
+            let mut codes = [0i8; 4096];
+            debug_assert!(in_dim <= codes.len());
+            unpack_row_i8(packed, row, in_dim, &mut codes[..in_dim]);
+            let groups = codes[..in_dim].chunks_exact(group);
+            for (g, (src, dst)) in groups.zip(out.chunks_exact_mut(group)).enumerate() {
+                let s = scale(g);
+                for (w, &code) in dst.iter_mut().zip(src) {
+                    *w = (code as f32) * s;
+                }
+            }
+        }
+        Packing::Q4 => {
+            let bytes = &packed[row * in_dim / 2..(row + 1) * in_dim / 2];
+            let groups = bytes.chunks_exact(group / 2);
+            for (g, (src, dst)) in groups.zip(out.chunks_exact_mut(group)).enumerate() {
+                let s = scale(g);
+                for ([lo, hi], &b) in dst.as_chunks_mut::<2>().0.iter_mut().zip(src) {
+                    *lo = (f32::from(b & 15) - 8.0) * s;
+                    *hi = (f32::from(b >> 4) - 8.0) * s;
+                }
+            }
         }
     }
 }
@@ -404,10 +419,10 @@ fn transpose_mt(out_t: &[f32], m: usize, t: usize, out: &mut [f32]) {
     });
 }
 
-/// On-the-fly exact FP32 ternary matrix multiplication reusing caller-supplied `out_t` (`m * t`) buffer.
-pub fn ternary_linear_into(
+/// On-the-fly exact FP32 packed matrix multiplication reusing caller-supplied `out_t` (`m * t`) buffer.
+pub fn packed_linear_into(
     mmap: &[u8],
-    w: &PackedTernaryRef,
+    w: &PackedMatrixRef,
     x: &[f32],
     t: usize,
     out_t: &mut [f32],
@@ -440,10 +455,10 @@ pub fn ternary_linear_into(
                     let (w0, rest) = w_buf.split_at_mut(k);
                     let (w1, rest) = rest.split_at_mut(k);
                     let (w2, w3) = rest.split_at_mut(k);
-                    unpack_row_f32(packed, scales, r_start + local_r, k, w.group, w0);
-                    unpack_row_f32(packed, scales, r_start + local_r + 1, k, w.group, w1);
-                    unpack_row_f32(packed, scales, r_start + local_r + 2, k, w.group, w2);
-                    unpack_row_f32(packed, scales, r_start + local_r + 3, k, w.group, w3);
+                    unpack_row_f32(packed, scales, r_start + local_r, k, w.packing, w0);
+                    unpack_row_f32(packed, scales, r_start + local_r + 1, k, w.packing, w1);
+                    unpack_row_f32(packed, scales, r_start + local_r + 2, k, w.packing, w2);
+                    unpack_row_f32(packed, scales, r_start + local_r + 3, k, w.packing, w3);
 
                     let (row0_out, rest_out) =
                         tile_out[local_r * t..(local_r + 4) * t].split_at_mut(t);
@@ -485,7 +500,7 @@ pub fn ternary_linear_into(
 
                 while local_r < r_count {
                     let w0 = &mut w_buf[..k];
-                    unpack_row_f32(packed, scales, r_start + local_r, k, w.group, w0);
+                    unpack_row_f32(packed, scales, r_start + local_r, k, w.packing, w0);
                     let row_out = &mut tile_out[local_r * t..(local_r + 1) * t];
                     for ti in 0..t {
                         let xr = &x[ti * k..(ti + 1) * k];
@@ -499,13 +514,13 @@ pub fn ternary_linear_into(
     transpose_mt(out_t, m, t, out);
 }
 
-/// On-the-fly ternary matrix multiplication: `out[t, out_dim] = x[t, in_dim] @ W^T`.
-pub fn ternary_linear(mmap: &[u8], w: &PackedTernaryRef, x: &[f32], t: usize, out: &mut [f32]) {
+/// On-the-fly packed matrix multiplication: `out[t, out_dim] = x[t, in_dim] @ W^T`.
+pub fn packed_linear(mmap: &[u8], w: &PackedMatrixRef, x: &[f32], t: usize, out: &mut [f32]) {
     if t == 0 || w.out_dim == 0 {
         return;
     }
     let mut out_t = vec![0.0f32; w.out_dim * t];
-    ternary_linear_into(mmap, w, x, t, &mut out_t, out);
+    packed_linear_into(mmap, w, x, t, &mut out_t, out);
 }
 
 pub fn int8_linear(w: &Int8Matrix, bias: Option<&[f32]>, x: &[f32], t: usize, out: &mut [f32]) {
@@ -652,7 +667,7 @@ mod tests {
         scales.extend_from_slice(&s1.to_le_bytes());
 
         let mut out = [0.0f32; 64];
-        unpack_row_f32(&packed, &scales, 0, 64, 32, &mut out);
+        unpack_row_f32(&packed, &scales, 0, 64, Packing::Ternary, &mut out);
         for i in 0..32 {
             assert!((out[i] - (vals[i] as f32) * s0.to_f32()).abs() < 1e-6);
         }
@@ -661,74 +676,75 @@ mod tests {
         }
     }
 
+    /// Serialize codes the way `haas-redux-15/packing.py` `compress` does.
+    fn pack_codes(packing: Packing, codes: &[i8]) -> Vec<u8> {
+        match packing {
+            Packing::Ternary => codes
+                .chunks(5)
+                .map(|chunk| {
+                    (0..5).rev().fold(0u8, |acc, i| {
+                        acc * 3 + chunk.get(i).map_or(1, |&c| (c + 1) as u8)
+                    })
+                })
+                .collect(),
+            Packing::Q4 => codes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&[lo, hi]| (lo + 8) as u8 | ((hi + 8) as u8) << 4)
+                .collect(),
+        }
+    }
+
     #[test]
-    fn ternary_linear_tiled_matches_scalar_across_lengths() {
+    fn packed_linear_tiled_matches_scalar_across_lengths() {
         let out_dim = 17usize;
-        let in_dim = 64usize;
-        let vals: Vec<i8> = (0..out_dim * in_dim)
-            .map(|i| (((i * 7 + 3) % 3) as i8) - 1)
-            .collect();
-        let mut packed = Vec::new();
-        for chunk in vals.chunks(5) {
-            let mut p = 1usize;
-            let mut v = 0usize;
-            for &c in chunk {
-                v += ((c + 1) as usize) * p;
-                p *= 3;
-            }
-            for _ in chunk.len()..5 {
-                v += p;
-                p *= 3;
-            }
-            packed.push(v as u8);
-        }
-        let n_groups = (out_dim * in_dim) / 32;
-        let mut scales_f16 = Vec::new();
-        let mut scales_bytes = Vec::new();
-        for g in 0..n_groups {
-            let sc = f16::from_f32(0.05 + (g as f32) * 0.01);
-            scales_f16.push(sc.to_f32());
-            scales_bytes.extend_from_slice(&sc.to_le_bytes());
-        }
-
-        let mut mmap_buf = Vec::new();
-        let packed_start = mmap_buf.len();
-        mmap_buf.extend_from_slice(&packed);
-        let packed_end = mmap_buf.len();
-        let scale_start = mmap_buf.len();
-        mmap_buf.extend_from_slice(&scales_bytes);
-        let scale_end = mmap_buf.len();
-
-        let tref = PackedTernaryRef {
-            packed_range: packed_start..packed_end,
-            scale_range: scale_start..scale_end,
-            out_dim,
-            in_dim,
-            group: 32,
-        };
-
-        for t in [1usize, 3, 7, 9] {
-            let x: Vec<f32> = (0..t * in_dim)
-                .map(|i| ((i % 19) as f32 - 9.0) * 0.1)
+        let in_dim = 128usize;
+        for (packing, levels) in [(Packing::Ternary, 3usize), (Packing::Q4, 16)] {
+            let vals: Vec<i8> = (0..out_dim * in_dim)
+                .map(|i| ((i * 7 + 3) % levels) as i8 - (levels / 2) as i8)
                 .collect();
-            let mut got = vec![0.0f32; t * out_dim];
-            ternary_linear(&mmap_buf, &tref, &x, t, &mut got);
+            let group = packing.group();
+            let scales: Vec<f32> = (0..out_dim * in_dim / group)
+                .map(|g| f16::from_f32(0.05 + (g as f32) * 0.01).to_f32())
+                .collect();
 
-            for ti in 0..t {
-                for r in 0..out_dim {
-                    let mut ref_val = 0.0f32;
-                    for j in 0..in_dim {
-                        let idx = r * in_dim + j;
-                        let w_ij = (vals[idx] as f32) * scales_f16[idx / 32];
-                        ref_val += x[ti * in_dim + j] * w_ij;
+            let mut mmap_buf = pack_codes(packing, &vals);
+            let packed_end = mmap_buf.len();
+            for &s in &scales {
+                mmap_buf.extend_from_slice(&f16::from_f32(s).to_le_bytes());
+            }
+            let w = PackedMatrixRef {
+                packing,
+                packed_range: 0..packed_end,
+                scale_range: packed_end..mmap_buf.len(),
+                out_dim,
+                in_dim,
+            };
+
+            for t in [1usize, 3, 7, 9] {
+                let x: Vec<f32> = (0..t * in_dim)
+                    .map(|i| ((i % 19) as f32 - 9.0) * 0.1)
+                    .collect();
+                let mut got = vec![0.0f32; t * out_dim];
+                packed_linear(&mmap_buf, &w, &x, t, &mut got);
+
+                for ti in 0..t {
+                    for r in 0..out_dim {
+                        let mut ref_val = 0.0f32;
+                        for j in 0..in_dim {
+                            let idx = r * in_dim + j;
+                            ref_val +=
+                                x[ti * in_dim + j] * ((vals[idx] as f32) * scales[idx / group]);
+                        }
+                        let diff = (got[ti * out_dim + r] - ref_val).abs();
+                        assert!(
+                            diff < 1e-3,
+                            "{packing:?} t={t} mismatch at ({ti}, {r}): {} vs {}",
+                            got[ti * out_dim + r],
+                            ref_val
+                        );
                     }
-                    let diff = (got[ti * out_dim + r] - ref_val).abs();
-                    assert!(
-                        diff < 1e-4,
-                        "t={t} mismatch at ({ti}, {r}): {} vs {}",
-                        got[ti * out_dim + r],
-                        ref_val
-                    );
                 }
             }
         }

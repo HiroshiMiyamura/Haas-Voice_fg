@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import java.util.concurrent.CancellationException
+import java.util.concurrent.Executors
 
 internal class ModelSetup(
     private val execute: (() -> Unit) -> Unit,
@@ -53,22 +54,50 @@ internal class ModelSetup(
         val app = context.applicationContext
         if (status.busy || HaasEngine.isLoaded || HaasEngine.findModelFile(app) == null) return
         start(null) {
-            if (HaasEngine.ensureLoaded(app).ok) null else "モデルを確認できません。再度取得するか選び直してください"
+            if (HaasEngine.onEngine { HaasEngine.ensureLoaded(app) }.ok) null else "モデルを確認できません。再度取得するか選び直してください"
         }
     }
 
-    fun install(context: Context, uri: Uri?) {
+    fun download(context: Context, variant: ModelVariant): Boolean =
+        install(context, variant, null, "「${variant.title}」をダウンロード中")
+
+    fun import(context: Context, uri: Uri): Boolean = install(context, null, uri, "ファイルを確認中")
+
+    fun switch(context: Context, variant: ModelVariant): Boolean {
         val app = context.applicationContext
-        start(if (uri == null) "ダウンロード中" else "ファイルを確認中") { progress ->
-            val file = ModelImport.install(app, uri, progress)
-            if (HaasEngine.forceLoad(app, file).ok) null else "モデルを開けませんでした"
+        return start(switching(variant)) { activate(app, variant) }
+    }
+
+    private fun install(context: Context, variant: ModelVariant?, uri: Uri?, label: String): Boolean {
+        val app = context.applicationContext
+        return start(label) { progress ->
+            val installed = ModelImport.install(app, variant, uri, progress)
+            dispatch { update(Status(true, switching(installed))) }
+            activate(app, installed)
         }
+    }
+
+    private fun activate(app: Context, variant: ModelVariant): String? {
+        val result = HaasEngine.onEngine { HaasEngine.switchTo(app, variant) }
+        return if (result.ok) null else failure(variant, result.error, HaasEngine.loadedVariant)
     }
 
     companion object {
         val shared by lazy {
             val main = Handler(Looper.getMainLooper())
-            ModelSetup(HaasEngine::submit) { main.post(it) }
+            val worker = Executors.newSingleThreadExecutor()
+            ModelSetup({ worker.execute(it) }) { main.post(it) }
+        }
+
+        private fun switching(variant: ModelVariant) = "「${variant.title}」に切り替え中"
+
+        internal fun failure(target: ModelVariant, error: String, current: ModelVariant?): String {
+            val reason = if (error == HaasEngine.LOAD_FAILED) {
+                "「${target.title}」を開けませんでした"
+            } else {
+                "「${target.title}」のファイルを確認できません。再取得してください"
+            }
+            return if (current == null || current == target) reason else "$reason。「${current.title}」を使い続けます"
         }
     }
 }

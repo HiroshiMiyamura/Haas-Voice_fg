@@ -3,8 +3,8 @@ use std::sync::Arc;
 use memmap2::Mmap;
 use rayon::prelude::*;
 
-use crate::safetensors::{PackedTernaryRef, SafetensorsArchive};
-use crate::ternary::{dot_f32, f32_linear, ternary_linear_into};
+use crate::safetensors::{PackedMatrixRef, SafetensorsArchive};
+use crate::ternary::{dot_f32, f32_linear, packed_linear_into};
 use crate::HaasError;
 
 const D_MODEL: usize = 1024;
@@ -15,31 +15,31 @@ const NUM_LAYERS: usize = 24;
 struct EncoderLayer {
     norm_ff1_w: Vec<f32>,
     norm_ff1_b: Vec<f32>,
-    ff1_l1: PackedTernaryRef,
-    ff1_l2: PackedTernaryRef,
+    ff1_l1: PackedMatrixRef,
+    ff1_l2: PackedMatrixRef,
 
     norm_attn_w: Vec<f32>,
     norm_attn_b: Vec<f32>,
-    attn_q: PackedTernaryRef,
-    attn_k: PackedTernaryRef,
-    attn_v: PackedTernaryRef,
-    attn_out: PackedTernaryRef,
-    attn_pos: PackedTernaryRef,
+    attn_q: PackedMatrixRef,
+    attn_k: PackedMatrixRef,
+    attn_v: PackedMatrixRef,
+    attn_out: PackedMatrixRef,
+    attn_pos: PackedMatrixRef,
     pos_bias_u: Vec<f32>,
     pos_bias_v: Vec<f32>,
 
     norm_conv_w: Vec<f32>,
     norm_conv_b: Vec<f32>,
-    conv_pw1: PackedTernaryRef,
+    conv_pw1: PackedMatrixRef,
     conv_dw_t: Vec<f32>, // [9, 1024] transposed for SIMD channel sweep
     conv_bn_scale: Vec<f32>,
     conv_bn_bias: Vec<f32>,
-    conv_pw2: PackedTernaryRef,
+    conv_pw2: PackedMatrixRef,
 
     norm_ff2_w: Vec<f32>,
     norm_ff2_b: Vec<f32>,
-    ff2_l1: PackedTernaryRef,
-    ff2_l2: PackedTernaryRef,
+    ff2_l1: PackedMatrixRef,
+    ff2_l2: PackedMatrixRef,
 
     norm_out_w: Vec<f32>,
     norm_out_b: Vec<f32>,
@@ -59,22 +59,22 @@ impl Encoder {
             let p = format!("encoder.layers.{i}");
             let (norm_ff1_w, _) = ar.load_bf16_vec(&format!("{p}.norm_feed_forward1.weight"))?;
             let (norm_ff1_b, _) = ar.load_bf16_vec(&format!("{p}.norm_feed_forward1.bias"))?;
-            let ff1_l1 = ar.load_ternary_ref(&format!("{p}.feed_forward1.linear1.weight"))?;
-            let ff1_l2 = ar.load_ternary_ref(&format!("{p}.feed_forward1.linear2.weight"))?;
+            let ff1_l1 = ar.load_packed_ref(&format!("{p}.feed_forward1.linear1.weight"))?;
+            let ff1_l2 = ar.load_packed_ref(&format!("{p}.feed_forward1.linear2.weight"))?;
 
             let (norm_attn_w, _) = ar.load_bf16_vec(&format!("{p}.norm_self_att.weight"))?;
             let (norm_attn_b, _) = ar.load_bf16_vec(&format!("{p}.norm_self_att.bias"))?;
-            let attn_q = ar.load_ternary_ref(&format!("{p}.self_attn.linear_q.weight"))?;
-            let attn_k = ar.load_ternary_ref(&format!("{p}.self_attn.linear_k.weight"))?;
-            let attn_v = ar.load_ternary_ref(&format!("{p}.self_attn.linear_v.weight"))?;
-            let attn_out = ar.load_ternary_ref(&format!("{p}.self_attn.linear_out.weight"))?;
-            let attn_pos = ar.load_ternary_ref(&format!("{p}.self_attn.linear_pos.weight"))?;
+            let attn_q = ar.load_packed_ref(&format!("{p}.self_attn.linear_q.weight"))?;
+            let attn_k = ar.load_packed_ref(&format!("{p}.self_attn.linear_k.weight"))?;
+            let attn_v = ar.load_packed_ref(&format!("{p}.self_attn.linear_v.weight"))?;
+            let attn_out = ar.load_packed_ref(&format!("{p}.self_attn.linear_out.weight"))?;
+            let attn_pos = ar.load_packed_ref(&format!("{p}.self_attn.linear_pos.weight"))?;
             let (pos_bias_u, _) = ar.load_bf16_vec(&format!("{p}.self_attn.pos_bias_u"))?;
             let (pos_bias_v, _) = ar.load_bf16_vec(&format!("{p}.self_attn.pos_bias_v"))?;
 
             let (norm_conv_w, _) = ar.load_bf16_vec(&format!("{p}.norm_conv.weight"))?;
             let (norm_conv_b, _) = ar.load_bf16_vec(&format!("{p}.norm_conv.bias"))?;
-            let conv_pw1 = ar.load_ternary_ref(&format!("{p}.conv.pointwise_conv1.weight"))?;
+            let conv_pw1 = ar.load_packed_ref(&format!("{p}.conv.pointwise_conv1.weight"))?;
             let (conv_dw, _) = ar.load_bf16_vec(&format!("{p}.conv.depthwise_conv.weight"))?;
             let mut conv_dw_t = vec![0.0f32; 9 * D_MODEL];
             for c in 0..D_MODEL {
@@ -94,12 +94,12 @@ impl Encoder {
                 conv_bn_scale[c] = s;
                 conv_bn_bias[c] = bn_b[c] - bn_rm[c] * s;
             }
-            let conv_pw2 = ar.load_ternary_ref(&format!("{p}.conv.pointwise_conv2.weight"))?;
+            let conv_pw2 = ar.load_packed_ref(&format!("{p}.conv.pointwise_conv2.weight"))?;
 
             let (norm_ff2_w, _) = ar.load_bf16_vec(&format!("{p}.norm_feed_forward2.weight"))?;
             let (norm_ff2_b, _) = ar.load_bf16_vec(&format!("{p}.norm_feed_forward2.bias"))?;
-            let ff2_l1 = ar.load_ternary_ref(&format!("{p}.feed_forward2.linear1.weight"))?;
-            let ff2_l2 = ar.load_ternary_ref(&format!("{p}.feed_forward2.linear2.weight"))?;
+            let ff2_l1 = ar.load_packed_ref(&format!("{p}.feed_forward2.linear1.weight"))?;
+            let ff2_l2 = ar.load_packed_ref(&format!("{p}.feed_forward2.linear2.weight"))?;
 
             let (norm_out_w, _) = ar.load_bf16_vec(&format!("{p}.norm_out.weight"))?;
             let (norm_out_b, _) = ar.load_bf16_vec(&format!("{p}.norm_out.bias"))?;
@@ -175,7 +175,7 @@ impl Encoder {
                 &layer.norm_ff1_b,
                 &mut norm_buf,
             );
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.ff1_l1,
                 &norm_buf,
@@ -184,7 +184,7 @@ impl Encoder {
                 &mut ff_hidden,
             );
             silu_inplace(&mut ff_hidden);
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.ff1_l2,
                 &ff_hidden,
@@ -204,7 +204,7 @@ impl Encoder {
                 &layer.norm_attn_b,
                 &mut norm_buf,
             );
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.attn_q,
                 &norm_buf,
@@ -212,7 +212,7 @@ impl Encoder {
                 &mut scratch_t[..D_MODEL * t_sub],
                 &mut q,
             );
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.attn_k,
                 &norm_buf,
@@ -220,7 +220,7 @@ impl Encoder {
                 &mut scratch_t[..D_MODEL * t_sub],
                 &mut k,
             );
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.attn_v,
                 &norm_buf,
@@ -228,7 +228,7 @@ impl Encoder {
                 &mut scratch_t[..D_MODEL * t_sub],
                 &mut v,
             );
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.attn_pos,
                 &pos,
@@ -290,7 +290,7 @@ impl Encoder {
                     }
                 });
 
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.attn_out,
                 &attn_ctx,
@@ -310,7 +310,7 @@ impl Encoder {
                 &layer.norm_conv_b,
                 &mut norm_buf,
             );
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.conv_pw1,
                 &norm_buf,
@@ -353,7 +353,7 @@ impl Encoder {
                 }
             }
 
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.conv_pw2,
                 &conv_dw_out,
@@ -373,7 +373,7 @@ impl Encoder {
                 &layer.norm_ff2_b,
                 &mut norm_buf,
             );
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.ff2_l1,
                 &norm_buf,
@@ -382,7 +382,7 @@ impl Encoder {
                 &mut ff_hidden,
             );
             silu_inplace(&mut ff_hidden);
-            ternary_linear_into(
+            packed_linear_into(
                 mmap,
                 &layer.ff2_l2,
                 &ff_hidden,

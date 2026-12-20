@@ -106,6 +106,7 @@
             android:layout_marginTop="20dp"
             android:paddingHorizontal="6dp"
             android:lineSpacingExtra="4dp"
+            android:id="@+id/updatePrivacy"
             android:text="@string/updates_privacy" />
         <TextView
             android:id="@+id/updateRepository"

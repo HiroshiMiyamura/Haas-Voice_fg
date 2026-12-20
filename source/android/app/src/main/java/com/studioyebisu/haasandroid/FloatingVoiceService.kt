@@ -91,7 +91,7 @@ class FloatingVoiceService : Service() {
     }
     private val preferencesChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == VoiceText.INPUT_ONLY) syncVisibility()
-        if (key == VoiceText.DIRECT_INPUT && active) {
+        if ((key == VoiceText.DIRECT_INPUT || key == VoiceText.DIRECT_CONSENT) && active) {
             clearPress()
             if (state != State.Idle) cancel()
             syncVisibility()
@@ -212,11 +212,11 @@ class FloatingVoiceService : Service() {
 
     private fun shouldShow(): Boolean {
         if (quickWord != null) return false
-        val direct = HaasAccessibilityService.instance
+        val direct = HaasAccessibilityService.instance?.takeIf { voicePrefs.getBoolean(VoiceText.DIRECT_CONSENT, false) }
         return showFloatingMic(
             inputOnly = showOnlyWhileTyping,
             keyboardVisible = window.keyboardVisible,
-            directEditor = direct?.editing,
+            directEditor = direct?.editing?.takeIf { directAllowed },
             restricted = direct?.restricted == true,
             unlocked = isDictationUnlocked(),
             voiceKeyboard = HaasInputMethodService.visible,
@@ -292,12 +292,11 @@ class FloatingVoiceService : Service() {
             notice("アプリでモデルを準備")
             return false
         }
-        val current = HaasAccessibilityService.instance?.destination() ?: Destination.Missing
-        if (current is Destination.Blocked) {
+        val destination = HaasAccessibilityService.instance?.takeIf { directAllowed }?.destination() ?: Destination.Missing
+        if (destination is Destination.Blocked) {
             syncVisibility()
             return false
         }
-        val destination = if (voicePrefs.getBoolean(VoiceText.DIRECT_INPUT, true)) current else Destination.Missing
         if (!session.start()) return false
         change(State.Recording(destination))
         if (destination is Destination.Editable) {

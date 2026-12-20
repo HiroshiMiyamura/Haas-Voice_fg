@@ -82,7 +82,7 @@ fn process_memory() -> MemoryStats {
 }
 
 fn usage() -> ! {
-    eprintln!("Usage: haas-cli --model <haas-ja-ternary.safetensors> [--threads N] [--runs N] <audio.wav>...");
+    eprintln!("Usage: haas-cli --model <haas-ja-ternary.safetensors|haas-ja-q4.safetensors> [--threads N] [--runs N] <audio.wav>...");
     process::exit(2);
 }
 
