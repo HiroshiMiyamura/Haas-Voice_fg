@@ -307,10 +307,8 @@ class FloatingVoiceService : Service() {
         if (text.isBlank()) return notice("聞き取れませんでした")
         // Auto-clipboard: store text immediately on main thread (default ON, clipboard_only mode)
         autoClipText(text)
-        // Auto-paste: try to paste text into active input (opt-in, mode=clipboard_and_paste)
-        if (voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "disabled") == "clipboard_and_paste") {
-            triggerAutoPaste(text)
-        }
+        // Auto-paste: try to paste text (opt-in via FLOATING_AUTO_PASTE_MODE setting)
+        triggerAutoPaste(text)
         // Termux:X11 mode: commit via clipboard as primary path
         if (voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)) {
             deliverByTermuxX11(text, recognitionMs, destination)
@@ -363,7 +361,7 @@ class FloatingVoiceService : Service() {
      * Logs: autoPasteMode, pasteTargetPkg, pasteAttempted, pasteResult, pasteError.
      */
     private fun triggerAutoPaste(text: String) {
-        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "disabled")
+        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
         if (mode == "disabled") return
         val pasteTargetPkg = getCurrentActivePackage()
         val pasteAttempted = mode != "disabled" && pasteTargetPkg != null
