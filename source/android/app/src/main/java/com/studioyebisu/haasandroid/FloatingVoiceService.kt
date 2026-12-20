@@ -404,8 +404,12 @@ class FloatingVoiceService : Service() {
                             pasteResult = standardResult
                         }
                     } else if (isTermuxX11) {
-                        // Standard path failed for Termux:X11, try fallback
-                        pasteResult = trySendTermuxX11FallbackPaste(acService, text)
+                        // Standard path failed for Termux:X11, try both fallback paths
+                        pasteResult = if (standardResult == "commitText_failed") {
+                            trySendTermuxX11CommitTextFallback(acService, text)
+                        } else {
+                            trySendTermuxX11FallbackPaste(acService, text)
+                        }
                     } else {
                         pasteResult = standardResult
                     }
@@ -422,8 +426,9 @@ class FloatingVoiceService : Service() {
     }
 
     /** Send paste via AccessibilityService.
-     * First tries session-based connection. If that fails (e.g. session mismatch),
-     * falls back to current active IME connection.
+     * First tries session-based connection. If that fails (e.g. session mismatch,
+     * canRead failure), falls back to live IME connection (bypassing canRead)
+     * and then to Termux:X11 commitText fallback.
      * Logs detailed reason: session_mismatch, not_unlocked, cannot_read, no_input_method,
      * input_not_started, no_editor_info, package_not_accepted, no_connection, or ok. */
     private fun trySendPasteViaAccessibility(acService: HaasAccessibilityService): String {
@@ -440,23 +445,58 @@ class FloatingVoiceService : Service() {
             }
         }
 
-        // Step 2: session-based failed — get detailed reason and try current active IME connection
-        val (activeConn, reason) = if (Build.VERSION.SDK_INT >= 33) {
-            try { acService.currentConnectionWithReason() } catch (_: Exception) { (null to "exception") }
+        // Step 2: session-based failed — get detailed reason and try fallback
+        val (bypassConn, reason) = if (Build.VERSION.SDK_INT >= 33) {
+            try { acService.liveConnectionWithBypassCanRead() } catch (_: Exception) { (null to "exception") }
         } else {
             (null to "sdk_too_low")
         }
 
         Log.d("HaasDiag", "FloatingVoiceService.trySendPasteViaAccessibility: reason=$reason sessionFailed=true")
 
-        return if (activeConn != null) {
-            try {
-                activeConn.performContextMenuAction(android.R.id.paste)
-                "pasted"
+        return if (bypassConn != null) {
+            // Try performContextMenuAction first, then commitText for Termux:X11
+            val pasteOk = try {
+                bypassConn.performContextMenuAction(android.R.id.paste)
+                true
             } catch (_: RuntimeException) {
-                "paste_failed"
+                false
+            }
+            if (pasteOk) {
+                "pasted"
+            } else {
+                // For Termux:X11, try commitText as fallback
+                Log.d("HaasDiag", "FloatingVoiceService.trySendPasteViaAccessibility: pasteActionFailed, trying commitText fallback for Termux:X11")
+                trySendTermuxX11CommitTextFallback(acService, "")
             }
         } else {
+            "no_connection"
+        }
+    }
+
+    /**
+     * Termux:X11 commitText fallback: uses live InputConnection.commitText to insert text directly.
+     * This bypasses performContextMenuAction and works even when canRead() returns false.
+     * Returns "pasted" on success, or the reason for failure.
+     */
+    private fun trySendTermuxX11CommitTextFallback(acService: HaasAccessibilityService, text: String): String {
+        val (liveConn, connReason) = if (Build.VERSION.SDK_INT >= 33) {
+            try { acService.liveConnectionWithBypassCanRead() } catch (_: Exception) { (null to "exception") }
+        } else {
+            (null to "sdk_too_low")
+        }
+
+        return if (liveConn != null) {
+            try {
+                liveConn.commitText(text, 1, null)
+                Log.d("HaasDiag", "FloatingVoiceService.trySendTermuxX11CommitText: success text=\"$text\"")
+                "pasted"
+            } catch (_: RuntimeException) {
+                Log.d("HaasDiag", "FloatingVoiceService.trySendTermuxX11CommitText: failed reason=$connReason")
+                "commitText_failed"
+            }
+        } else {
+            Log.d("HaasDiag", "FloatingVoiceService.trySendTermuxX11CommitText: no_connection reason=$connReason")
             "no_connection"
         }
     }

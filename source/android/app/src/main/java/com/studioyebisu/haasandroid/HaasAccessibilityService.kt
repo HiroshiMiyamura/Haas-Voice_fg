@@ -133,6 +133,20 @@ class HaasAccessibilityService : AccessibilityService() {
         return (conn to if (conn != null) "ok" else "no_connection")
     }
 
+    /** Returns the live active InputConnection bypassing editor.canRead() check.
+     * Used when DirectEditor state is stale but the IME connection is alive (e.g. Termux:X11).
+     * Returns Pair<connection, reason> where reason explains why it failed, or "ok" if success. */
+    @RequiresApi(33)
+    internal fun liveConnectionWithBypassCanRead(): Pair<InputMethod.AccessibilityInputConnection?, String> {
+        if (!unlocked()) return (null to "not_unlocked")
+        val method = inputMethod ?: return (null to "no_input_method")
+        if (!method.currentInputStarted) return (null to "input_not_started")
+        val info = method.currentInputEditorInfo ?: return (null to "no_editor_info")
+        if (!editor.accepts(info.packageName, info.inputType, info.imeOptions)) return (null to "package_not_accepted")
+        val conn = method.currentInputConnection
+        return (conn to if (conn != null) "ok" else "no_connection")
+    }
+
     internal fun destination(): Destination {
         if (!unlocked() || restricted) return Destination.Blocked
         val stamp = editor.stamp
