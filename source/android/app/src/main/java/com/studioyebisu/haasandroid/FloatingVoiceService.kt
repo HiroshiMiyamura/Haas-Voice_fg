@@ -421,15 +421,37 @@ class FloatingVoiceService : Service() {
         Log.d("HaasDiag", "FloatingVoiceService.triggerAutoPaste: mode=$mode pasteTargetPkg=$pasteTargetPkg pasteAttempted=$pasteAttempted pasteResult=$pasteResult pasteError=$pasteError")
     }
 
-    /** Send paste via AccessibilityService with correct session. Returns result string. */
+    /** Send paste via AccessibilityService.
+     * First tries session-based connection. If that fails (e.g. session mismatch),
+     * falls back to current active IME connection.
+     * Logs detailed reason: session_mismatch, not_unlocked, cannot_read, no_input_method,
+     * input_not_started, no_editor_info, package_not_accepted, no_connection, or ok. */
     private fun trySendPasteViaAccessibility(acService: HaasAccessibilityService): String {
-        // Use editor.stamp.session (the active session) for correct connection
-        val input = acService.editor.stamp.session.let { session ->
+        // Step 1: try session-based connection (existing path)
+        val sessionInput = acService.editor.stamp.session.let { session ->
             try { acService.connection(session) } catch (_: Exception) { null }
         }
-        return if (input != null) {
+        if (sessionInput != null) {
+            return try {
+                sessionInput.performContextMenuAction(android.R.id.paste)
+                "pasted"
+            } catch (_: RuntimeException) {
+                "paste_failed"
+            }
+        }
+
+        // Step 2: session-based failed — get detailed reason and try current active IME connection
+        val (activeConn, reason) = if (Build.VERSION.SDK_INT >= 33) {
+            try { acService.currentConnectionWithReason() } catch (_: Exception) { (null to "exception") }
+        } else {
+            (null to "sdk_too_low")
+        }
+
+        Log.d("HaasDiag", "FloatingVoiceService.trySendPasteViaAccessibility: reason=$reason sessionFailed=true")
+
+        return if (activeConn != null) {
             try {
-                input.performContextMenuAction(android.R.id.paste)
+                activeConn.performContextMenuAction(android.R.id.paste)
                 "pasted"
             } catch (_: RuntimeException) {
                 "paste_failed"

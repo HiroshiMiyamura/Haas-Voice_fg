@@ -119,6 +119,20 @@ class HaasAccessibilityService : AccessibilityService() {
         return method.currentInputConnection
     }
 
+    /** Returns the current active InputConnection and a reason string describing the connection status.
+     * Skips session check — designed to get the live active IME connection. */
+    @RequiresApi(33)
+    internal fun currentConnectionWithReason(): Pair<InputMethod.AccessibilityInputConnection?, String> {
+        if (!unlocked()) return (null to "not_unlocked")
+        if (!editor.canRead()) return (null to "cannot_read")
+        val method = inputMethod ?: return (null to "no_input_method")
+        if (!method.currentInputStarted) return (null to "input_not_started")
+        val info = method.currentInputEditorInfo ?: return (null to "no_editor_info")
+        if (!editor.accepts(info.packageName, info.inputType, info.imeOptions)) return (null to "package_not_accepted")
+        val conn = method.currentInputConnection
+        return (conn to if (conn != null) "ok" else "no_connection")
+    }
+
     internal fun destination(): Destination {
         if (!unlocked() || restricted) return Destination.Blocked
         val stamp = editor.stamp
