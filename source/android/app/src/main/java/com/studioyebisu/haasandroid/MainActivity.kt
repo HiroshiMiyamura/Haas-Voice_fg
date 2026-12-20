@@ -14,6 +14,7 @@ import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.util.Log
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -86,7 +87,6 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
         AppUpdates.initialize(applicationContext)
-#if BuildConfig.DEBUG
         // Debug: 7-tap hidden toggle to switch FLOATING_AUTO_PASTE_MODE
         findViewById<View>(R.id.settingsCard).setOnTouchListener { _, _ ->
             tapCount++
@@ -99,7 +99,6 @@ class MainActivity : AppCompatActivity() {
             }
             false
         }
-#endif
         val openUpdates = View.OnClickListener {
             startActivity(Intent(this, UpdateActivity::class.java))
         }
