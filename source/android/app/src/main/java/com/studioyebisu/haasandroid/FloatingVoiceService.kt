@@ -330,16 +330,22 @@ class FloatingVoiceService : Service() {
         }
         if (text.isBlank()) return notice("聞き取れませんでした")
 
-        // Termux:X11 mode: clipboard/paste path (preserved as-is)
-        if (voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)) {
-            autoClipText(text)
-            triggerAutoPaste(text)
+        // Auto-clipboard: store text to clipboard (always, for both normal apps and Termux:X11)
+        autoClipText(text)
+
+        // Auto-paste: try paste via clipboard (Termux:X11: always attempt commitText/keyEvent fallback)
+        // Normal apps: paste is skipped (clipboard_only default), IME commit below handles input
+        val isTermuxX11 = voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)
+        triggerAutoPaste(text)
+
+        // Termux:X11 mode: commit via clipboard as primary path (after autoClip/triggerAutoPaste)
+        if (isTermuxX11) {
             deliverByTermuxX11(text, recognitionMs, destination)
             return
         }
 
         // Normal apps: use IME commitText (ACTION_SET_TEXT) as primary path,
-        // skip clipboard operations to avoid polluting clipboard history.
+        // skip clipboard paste to avoid polluting clipboard history.
         val target = (destination as? Destination.Editable)?.target
         if (target == null) {
             Log.d("HaasDiag", "FloatingVoiceService.deliver: target=null, showing copy state (no fallback)")
