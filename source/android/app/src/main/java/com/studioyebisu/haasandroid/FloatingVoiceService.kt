@@ -337,12 +337,12 @@ class FloatingVoiceService : Service() {
             autoClipText(text)
             // Attempt clipboard paste + commitText/keyEvent fallback
             val pasteResult = triggerAutoPasteResult(text)
-            // If paste succeeded, show success state
+            // If paste succeeded, show success state (no undo available for paste path)
             if (pasteResult == "pasted") {
                 val totalMs = SystemClock.elapsedRealtime() - stoppedAtLocal
                 lastLatency = "ready_ms=$firstFrameMs recognition_ms=$recognitionMs confirmed_ms=$totalMs"
                 pill.haptic()
-                change(State.Success(""), 3200)
+                notice("入力しました")
             } else {
                 // Paste failed — copy to clipboard as fallback (clipboard offer state)
                 Log.d("HaasDiag", "FloatingVoiceService.deliver: Termux:X11 paste failed ($pasteResult), showing copy state")
