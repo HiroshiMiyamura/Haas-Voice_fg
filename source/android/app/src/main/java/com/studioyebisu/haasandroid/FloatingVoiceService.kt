@@ -331,16 +331,16 @@ class FloatingVoiceService : Service() {
         if (text.isBlank()) return notice("聞き取れませんでした")
 
         // Log target resolution info for debugging
-        val activeWindow = rootInActiveWindow
         val lastKnownPkg = getCurrentActivePackage()
         val isTermuxX11 = voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)
-        Log.d("HaasDiag", "FloatingVoiceService.deliver: activeWindow=${activeWindow?.javaClass?.simpleName ?: "null"} lastKnownPkg=$lastKnownPkg isTermuxX11=$isTermuxX11 rawPackageName=${destination?.let { (it as? Destination.Editable)?.target?.editor?.info?.packageName } ?: "null"}")
+        val directTarget = (destination as? Destination.Editable)?.target
+        Log.d("HaasDiag", "FloatingVoiceService.deliver: lastKnownPkg=$lastKnownPkg isTermuxX11=$isTermuxX11 target=${directTarget?.javaClass?.simpleName ?: "null"}")
 
         // Termux:X11 mode: clipboard/paste path (regardless of target availability)
         if (isTermuxX11) {
             // Always copy to clipboard for Termux:X11 (regardless of paste mode)
             val clipCopied = VoiceText.copy(this, text)
-            Log.d("HaasDiag", "FloatingVoiceService.deliver: Termux:X11 clipCopied=$clipCopied target=${(destination as? Destination.Editable)?.target?.javaClass?.simpleName ?: "null"}")
+            Log.d("HaasDiag", "FloatingVoiceService.deliver: Termux:X11 clipCopied=$clipCopied directTarget=${directTarget?.javaClass?.simpleName ?: "null"}")
             // Attempt clipboard paste + commitText/keyEvent fallback (regardless of target)
             val pasteResult = triggerAutoPasteResult(text)
             // If paste succeeded, show success state (no undo available for paste path)
@@ -359,8 +359,7 @@ class FloatingVoiceService : Service() {
 
         // Normal apps: use IME commitText (ACTION_SET_TEXT) as primary path,
         // no clipboard operations (clipboard_only is the default and preferred mode).
-        val target = (destination as? Destination.Editable)?.target
-        if (target == null) {
+        if (directTarget == null) {
             Log.d("HaasDiag", "FloatingVoiceService.deliver: target=null, showing copy state (no fallback)")
             change(State.Copy(text), 10_000)
             return
