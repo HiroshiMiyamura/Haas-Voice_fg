@@ -330,20 +330,29 @@ class FloatingVoiceService : Service() {
         }
         if (text.isBlank()) return notice("聞き取れませんでした")
 
-        // Auto-clipboard: store text to clipboard (always, for both normal apps and Termux:X11)
-        autoClipText(text)
-
         // Termux:X11 mode: clipboard/paste path (preserved as-is for Termux:X11 only)
         val isTermuxX11 = voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)
         if (isTermuxX11) {
-            // Termux:X11: always attempt clipboard paste + commitText/keyEvent fallback
-            triggerAutoPaste(text)
-            deliverByTermuxX11(text, recognitionMs, destination)
+            // Store to clipboard (for copy state display)
+            autoClipText(text)
+            // Attempt clipboard paste + commitText/keyEvent fallback
+            val pasteResult = triggerAutoPasteResult(text)
+            // If paste succeeded, show success state
+            if (pasteResult == "pasted") {
+                val totalMs = SystemClock.elapsedRealtime() - stoppedAtLocal
+                lastLatency = "ready_ms=$firstFrameMs recognition_ms=$recognitionMs confirmed_ms=$totalMs"
+                pill.haptic()
+                change(State.Success(""), 3200)
+            } else {
+                // Paste failed — copy to clipboard as fallback (clipboard offer state)
+                Log.d("HaasDiag", "FloatingVoiceService.deliver: Termux:X11 paste failed ($pasteResult), showing copy state")
+                change(State.Copy(text), 15_000)
+            }
             return
         }
 
         // Normal apps: use IME commitText (ACTION_SET_TEXT) as primary path,
-        // skip clipboard paste to avoid polluting clipboard history.
+        // no clipboard operations (clipboard_only is the default and preferred mode).
         val target = (destination as? Destination.Editable)?.target
         if (target == null) {
             Log.d("HaasDiag", "FloatingVoiceService.deliver: target=null, showing copy state (no fallback)")
@@ -368,15 +377,6 @@ class FloatingVoiceService : Service() {
                 }
             }
         }
-    }
-
-    private fun deliverByTermuxX11(text: String, recognitionMs: Long, destination: Destination) {
-        val sessionId = state.hashCode().toString()
-        val clipCopied = VoiceText.copy(this, text)
-        val elapsedMs = SystemClock.elapsedRealtime() - stoppedAt
-        val error: String? = if (!clipCopied) "clip_copy_failed" else null
-        Log.d("HaasDiag", "FloatingVoiceService.deliverByTermuxX11: sessionId=$sessionId state=COPIED clipCopied=$clipCopied elapsedMs=$elapsedMs recognitionMs=$recognitionMs error=$error")
-        change(State.Copy(text), 15_000)
     }
 
     /** Auto-store text to clipboard on inference completion (default ON, clipboard_only mode).
@@ -442,6 +442,43 @@ class FloatingVoiceService : Service() {
         }
 
         Log.d("HaasDiag", "FloatingVoiceService.triggerAutoPaste: mode=$mode pasteTargetPkg=$pasteTargetPkg pasteAttempted=$pasteAttempted pasteResult=$pasteResult pasteError=$pasteError fallbackMethod=$fallbackMethod fallbackResult=$fallbackResult")
+    }
+
+    /** Returns the paste result from auto-paste (pasted, failed, etc.). */
+    private fun triggerAutoPasteResult(text: String): String {
+        val mode = voicePrefs.getString(VoiceText.FLOATING_AUTO_PASTE_MODE, "clipboard_only")
+        val pasteTargetPkg = getCurrentActivePackage()
+        val isTermuxX11 = pasteTargetPkg == "com.termux.x11"
+        val pasteAttempted = (mode != "clipboard_only" || isTermuxX11) && pasteTargetPkg != null
+        var pasteResult: String? = null
+
+        if (pasteAttempted) {
+            try {
+                val acService = HaasAccessibilityService.instance
+                if (acService != null && acService.editing) {
+                    val standardResult = trySendPasteViaAccessibility(acService)
+                    if (standardResult == "pasted" && !isTermuxX11) {
+                        pasteResult = standardResult
+                    } else {
+                        if (isTermuxX11) {
+                            val fallbackResult = trySendTermuxX11CommitTextFallback(acService, text)
+                            if (fallbackResult == "pasted") {
+                                pasteResult = "pasted"
+                            } else {
+                                pasteResult = "commitTextViaRawLive_failed"
+                            }
+                        } else {
+                            pasteResult = standardResult
+                        }
+                    }
+                } else {
+                    pasteResult = "no_editing_target"
+                }
+            } catch (_: RuntimeException) {
+                pasteResult = "failed"
+            }
+        }
+        return pasteResult ?: "not_attempted"
     }
 
     /** Send paste via AccessibilityService.
