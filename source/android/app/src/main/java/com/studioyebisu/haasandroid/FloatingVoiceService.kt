@@ -330,13 +330,18 @@ class FloatingVoiceService : Service() {
         }
         if (text.isBlank()) return notice("聞き取れませんでした")
 
-        // Termux:X11 mode: clipboard/paste path (preserved as-is for Termux:X11 only)
+        // Log target resolution info for debugging
+        val activeWindow = rootInActiveWindow
+        val lastKnownPkg = getCurrentActivePackage()
         val isTermuxX11 = voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)
+        Log.d("HaasDiag", "FloatingVoiceService.deliver: activeWindow=${activeWindow?.javaClass?.simpleName ?: "null"} lastKnownPkg=$lastKnownPkg isTermuxX11=$isTermuxX11 rawPackageName=${destination?.let { (it as? Destination.Editable)?.target?.editor?.info?.packageName } ?: "null"}")
+
+        // Termux:X11 mode: clipboard/paste path (regardless of target availability)
         if (isTermuxX11) {
             // Always copy to clipboard for Termux:X11 (regardless of paste mode)
             val clipCopied = VoiceText.copy(this, text)
-            Log.d("HaasDiag", "FloatingVoiceService.deliver: Termux:X11 clipCopied=$clipCopied")
-            // Attempt clipboard paste + commitText/keyEvent fallback
+            Log.d("HaasDiag", "FloatingVoiceService.deliver: Termux:X11 clipCopied=$clipCopied target=${(destination as? Destination.Editable)?.target?.javaClass?.simpleName ?: "null"}")
+            // Attempt clipboard paste + commitText/keyEvent fallback (regardless of target)
             val pasteResult = triggerAutoPasteResult(text)
             // If paste succeeded, show success state (no undo available for paste path)
             if (pasteResult == "pasted") {
