@@ -366,7 +366,7 @@ class FloatingVoiceService : Service() {
         }
         val pending = State.Writing()
         change(pending)
-        target.owner.insert(target, text, { active && state === pending }) { result ->
+        directTarget.owner.insert(directTarget, text, { active && state === pending }) { result ->
             if (state !== pending || !active) return@insert
             when (result) {
                 WriteResult.NotWritten -> {
