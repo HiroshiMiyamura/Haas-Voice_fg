@@ -2,77 +2,63 @@
 
 ## 全体フロー図
 
-```
-音声認識エンジン (haas-core)
-  │
-  │ onResult(raw: String)
-  ├─────────────────────────────────────────────────────────────────────┐
-  │                                                                     │
-  ▼                                                                     ▼
-HaasInputMethodService                                    FloatingVoiceService
-  │                                                                     │
-  │ commitVoice(raw)                                                    │ deliver(raw)
-  │   • targetパッケージ解決                                             │ • FillerFilter.apply (設定ON時)
-  │   • beginCommit(action)                                             │ • lastKnownPkg == "com.termux.x11" 判定
-  │   ▼                                                                 ▼
-  │ commitTextDirectly()                                          〔Termux:X11 経路〕
-  │   ▼                                                                 │
-  │ injectByCommit()                                          VoiceText.copy(text) — クリップボード格納
-  │   (TERMUX_X11_INJECT_MODE=commit)                       │
-  │   ▼                                                             triggerAutoPasteResult(text)
-  │ connection.commitText(text) — IME に直接入力                   • クリップボード貼付
-  │   • finishComposingText() 前の入力クリア                      • 失敗: commitTextViaRawLive
-  │   • connection.commitText() 直接入力                           │
-  │   • IME_STATUS_INSERTED (UI状態)                       State.Success (貼り付け完了) / State.Writing (クリップ表示のみ)
+```mermaid
+flowchart TD
+    Start["🎙 音声認識エンジン<br/>(haas-core)<br/>onResult(raw: String)"] -->|DictationSession| IME_Entry["📱 IME 経路<br/>HaasInputMethodService.commitVoice(raw)"]
+    Start -->|FloatingVoice| FVS_Entry["🎙 FloatingVoiceService.deliver(raw)"]
+    Start -->|Broadcast| BR_Entry["📡 BroadcastReceiver<br/>FVS.ACTION"]
+    Start -->|Tile| Tile_Entry["🧩 QuickSettingsTile<br/>FVS.onTileClick()"]
 
-  │
-  │   ▼                                                    〔通常アプリ 経路〕
-  │ injectByClipboardPaste()                                │
-  │   (TERMUX_X11_INJECT_MODE=clipboard_paste)              DirectEditor.insert(target, text, ...) — IME 直接入力
-  │   ▼                                                             │
-  │   既存クリップを保存                                        State.Copy (クリップ表示) / State.Success (貼り付け完了)
-  │   • clipboard.setPrimaryClip()
-  │   • connection.performContextMenuAction(paste)
-  │   • 500ms後にクリップ復元
+    FVS_Entry --> FVS_Pre["FillerFilter.apply /  lastKnownPkg判定"]
+    FVS_Pre --> FVS_Term{"isTermuxX11?"}
 
-  ▼
-HaasAccessibilityService (ClipboardPaste 経路)
-  │
-  │ trySendPasteViaAccessibility()
-  │   • DirectEditor 経由でターゲット検出
-  │   • ClipboardManager → paste
-  │
-  ▼
-HaasAccessibilityService (Termux:X11 CommitTextFallback)
-  │
-  │ trySendTermuxX11CommitTextFallback()
-  │   • EditorInfo から commitText 用パラメータ抽出
-  │   • connection.commitText() 直接入力
-  │
-  ▼
-HaasInputMethodService (IME 経路)
-  │
-  │ injectByClipboardPaste()
-  │   • 既存クリップを保存
-  │   • clipboard.setPrimaryClip()
-  │   • connection.performContextMenuAction(paste)
-  │   • 500ms後にクリップ復元
-  │
-  ▼
-HaasInputMethodService (IME 経路)
-  │
-  │ injectByCommit()
-  │   • finishComposingText() 前の入力クリア
-  │   • connection.commitText() 直接入力
-  │   • IME_STATUS_INSERTED (UI状態)
-  │
-  ▼
-IME (InputConnection)
-  │
-  │ commitText() / performContextMenuAction(paste)
-  │
-  ▼
-フォーカス中のアプリケーション (テキストフィールドに反映)
+    FVS_Term -->|Yes| FVS_Termux["■ Termux:X11 経路"]
+    FVS_Termux --> FVS_Copy["VoiceText.copy(text)<br/>クリップボード格納"]
+    FVS_Copy --> FVS_Paste["triggerAutoPasteResult(text)"]
+    FVS_Paste --> FVS_PasteDetail["trySendPasteViaAccessibility()<br/>trySendTermuxX11CommitTextFallback()"]
+    FVS_PasteDetail --> FVS_PasteResult{"'pasted'?"}
+    FVS_PasteResult -->|Yes| FVS_Success["State.Success<br/>notice('入力しました')"]
+    FVS_PasteResult -->|No| FVS_Fallback["State.Writing<br/>VoiceText.copy(text)<br/>クリップボード表示のみ"]
+
+    FVS_Term -->|No| FVS_Normal["■ 通常アプリ 経路"]
+    FVS_Normal --> FVS_Target{"target null?"}
+    FVS_Target -->|Yes| FVS_CopyOnly["State.Copy(text)<br/>クリップボード表示のみ"]
+    FVS_Target -->|No| FVS_Insert["DirectEditor.insert(target, text)"]
+    FVS_Insert --> FVS_WriteResult{"WriteResult?"}
+    FVS_WriteResult -->|Inserted| FVS_Success2["State.Success<br/>notice('入力しました')"]
+    FVS_WriteResult -->|NotWritten| FVS_Copy2["State.Copy(text)<br/>IME 失敗 — クリップ表示のみ"]
+    FVS_WriteResult -->|Unconfirmed| FVS_Notice["notice('入力欄を確認')"]
+
+    BR_Entry --> BR_Deliver{"raw 文字列あり?"}
+    BR_Deliver -->|Yes| FVS_Entry
+    BR_Deliver -->|No| BR_Recognize["FVS.recognize()"]
+
+    Tile_Entry --> Tile_StartStop["FVS.start() / FVS.stop()"]
+
+    IME_Entry --> IME_Target["target パッケージ解決"]
+    IME_Target --> IME_Mode{"TERMUX_X11_INJECT_MODE?"}
+
+    IME_Mode -->|"commit"| IME_Commit["injectByCommit()"]
+    IME_Commit --> IME_Finish["connection.finishComposingText()"]
+    IME_Finish --> IME_CommitText["connection.commitText(text, 1)"]
+    IME_CommitText --> IME_Status["render(IME_STATUS_INSERTED)"]
+
+    IME_Mode -->|"clipboard_paste"| IME_CP["injectByClipboardPaste()"]
+    IME_CP --> IME_Orig["既存クリップを保存"]
+    IME_Orig --> IME_SetClip["clipboard.setPrimaryClip()"]
+    IME_SetClip --> IME_Paste["connection.performContextMenuAction(paste)"]
+    IME_Paste --> IME_Status2["render(IME_STATUS_INSERTED)"]
+    IME_Paste --> IME_Restore["500ms後にクリップ復元"]
+
+    IME_Status --> IME_FE["forceEndSession()"]
+    IME_Status2 --> IME_FE
+
+    IME_CommitText --> IME_Final["フォーカス中のアプリ<br/>テキストフィールドに反映"]
+    IME_Paste --> IME_Final
+    FVS_Success --> IME_Final
+    FVS_Success2 --> IME_Final
+    FVS_Fallback -.-> IME_Final
+    FVS_Copy2 -.-> IME_Final
 ```
 
 ## 経路別フロー図
