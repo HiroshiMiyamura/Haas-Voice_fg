@@ -21,4 +21,6 @@
     <string name="home_imeSubtitle">ユーザー補助不要 · 左キーで元のキーボードへ</string>
     <string name="home_wordsBtn">単語登録</string>
     <string name="home_modelBtn">認識モデル</string>
+    <string name="home_fillerRemovalBtn">フィラー除去</string>
+    <string name="home_fillerRemovalHint">フィラー（えーと、あのーなど）を自動除去 · 既定オフ</string>
 </resources>

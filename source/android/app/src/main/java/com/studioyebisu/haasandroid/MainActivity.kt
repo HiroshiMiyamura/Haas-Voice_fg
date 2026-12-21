@@ -196,6 +196,9 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { showDirectSettings() }
         }
         findViewById<View>(R.id.directDivider).isVisible = supportsDirect
+        findViewById<MaterialSwitch>(R.id.fillerRemovalToggle).setOnCheckedChangeListener { _, enabled ->
+            voicePrefs.edit().putBoolean(VoiceText.FLOATING_FILLER_REMOVAL, enabled).apply()
+        }
         findViewById<View>(R.id.imePickerBtn).setOnClickListener { showImeGuide() }
         findViewById<View>(R.id.wordsBtn).setOnClickListener { VoiceOptions(this, ::refresh).dictionary() }
         findViewById<View>(R.id.options).setOnClickListener { VoiceOptions(this, ::refresh).show() }
@@ -468,6 +471,8 @@ class MainActivity : AppCompatActivity() {
         syncingDirect = true
         findViewById<MaterialSwitch>(R.id.directToggle).isChecked = directEnabled
         syncingDirect = false
+        findViewById<MaterialSwitch>(R.id.fillerRemovalToggle).isChecked =
+            voicePrefs.getBoolean(VoiceText.FLOATING_FILLER_REMOVAL, false)
         findViewById<TextView>(R.id.holdTip).text = when {
             !ready -> "録音と音声認識は端末内で行います"
             Build.VERSION.SDK_INT < 33 -> "話した後に「コピーする」をタップ"

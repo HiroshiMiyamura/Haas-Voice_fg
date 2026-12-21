@@ -265,6 +265,40 @@
                 android:layout_marginStart="54dp" android:layout_marginEnd="16dp" android:background="#303238" />
 
             <LinearLayout
+                android:id="@+id/fillerRemovalBtn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="9dp"
+                android:orientation="horizontal"
+                android:focusable="false"
+                android:importantForAccessibility="no"
+                android:gravity="center_vertical">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp"
+                    android:importantForAccessibility="no" android:src="@drawable/ic_cursor" />
+                <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                    android:layout_height="wrap_content" android:orientation="vertical"
+                    android:layout_marginStart="14dp" android:layout_marginEnd="8dp">
+                    <TextView style="@style/VoiceBody" android:importantForAccessibility="no"
+                        android:text="@string/home_fillerRemovalBtn" />
+                    <TextView android:id="@+id/fillerRemovalHint" style="@style/VoiceHint"
+                        android:layout_width="match_parent" android:layout_marginTop="3dp"
+                        android:text="@string/home_fillerRemovalHint" />
+                </LinearLayout>
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/fillerRemovalToggle"
+                    style="@style/Widget.Material3.CompoundButton.MaterialSwitch"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:saveEnabled="false"
+                    app:showText="false"
+                    app:trackTint="@color/switch_track"
+                    app:thumbTint="@color/switch_thumb" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/imePickerBtn"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
