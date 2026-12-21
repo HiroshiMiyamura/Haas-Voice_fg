@@ -113,16 +113,6 @@ class FillerFilterTest {
         assertEquals("彼はえと答えた", filter("彼はえと答えた"))
     }
 
-    // --- No change when no filler ---
-
-    @Test fun returnsUnchangedWhenNoFiller() {
-        assertEquals("こんにちは世界", filter("こんにちは世界"))
-    }
-
-    @Test fun returnsUnchangedForSingleKanji() {
-        assertEquals("猫", filter("猫"))
-    }
-
     // --- Empty and whitespace handling ---
 
     @Test fun returnsEmptyForEmptyInput() {
@@ -169,5 +159,53 @@ class FillerFilterTest {
 
     @Test fun removesNSoWithLongVowels() {
         assertEquals("準備", filter("んー準備"))
+    }
+
+    // --- Comma-boundary fillers (あの、) ---
+
+    @Test fun removesAnoWithCommaAtStart() {
+        assertEquals("確認したい", filter("あの、確認したい"))
+    }
+
+    @Test fun removesAnoSoWithCommaAtStart() {
+        assertEquals("確認したい", filter("あのー、確認したい"))
+    }
+
+    @Test fun doesNotRemoveAnoKenAsRealWord() {
+        assertEquals("あの件について", filter("あの件について"))
+    }
+
+    // --- Consecutive filler loop removal ---
+
+    @Test fun removesConsecutiveFillersEetoAno() {
+        assertEquals("これはテストです。", filter("えーと、あの、これはテストです。"))
+    }
+
+    @Test fun removesConsecutiveFillersAnoEeto() {
+        assertEquals("これはテストです。", filter("あの、えーと、これはテストです。"))
+    }
+
+    @Test fun removesMultipleConsecutiveFillers() {
+        assertEquals("結果だけ見て", filter("えーと、あの、うーん、結果だけ見て"))
+    }
+
+    // --- Full filler text becomes empty (skipped) ---
+
+    @Test fun returnsEmptyForConsecutiveFillersOnly() {
+        assertEquals("", filter("えーと、あの、"))
+    }
+
+    @Test fun returnsEmptyForAnoUCommaOnly() {
+        assertEquals("", filter("あの、あの、"))
+    }
+
+    // --- No change when no filler ---
+
+    @Test fun returnsUnchangedWhenNoFiller() {
+        assertEquals("こんにちは世界", filter("こんにちは世界"))
+    }
+
+    @Test fun returnsUnchangedForSingleKanji() {
+        assertEquals("猫", filter("猫"))
     }
 }
