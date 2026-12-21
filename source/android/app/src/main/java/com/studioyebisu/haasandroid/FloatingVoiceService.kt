@@ -329,17 +329,20 @@ class FloatingVoiceService : Service() {
             }
         }
         if (text.isBlank()) return notice("聞き取れませんでした")
-        // Auto-clipboard: store text immediately on main thread (default ON, clipboard_only mode)
-        autoClipText(text)
-        // Auto-paste: try to paste text (opt-in via FLOATING_AUTO_PASTE_MODE setting)
-        triggerAutoPaste(text)
-        // Termux:X11 mode: commit via clipboard as primary path
+
+        // Termux:X11 mode: clipboard/paste path (preserved as-is)
         if (voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)) {
+            autoClipText(text)
+            triggerAutoPaste(text)
             deliverByTermuxX11(text, recognitionMs, destination)
             return
         }
+
+        // Normal apps: use IME commitText (ACTION_SET_TEXT) as primary path,
+        // skip clipboard operations to avoid polluting clipboard history.
         val target = (destination as? Destination.Editable)?.target
         if (target == null) {
+            Log.d("HaasDiag", "FloatingVoiceService.deliver: target=null, showing copy state (no fallback)")
             change(State.Copy(text), 10_000)
             return
         }
@@ -348,7 +351,10 @@ class FloatingVoiceService : Service() {
         target.owner.insert(target, text, { active && state === pending }) { result ->
             if (state !== pending || !active) return@insert
             when (result) {
-                WriteResult.NotWritten -> change(State.Copy(text), 10_000)
+                WriteResult.NotWritten -> {
+                    Log.d("HaasDiag", "FloatingVoiceService.deliver: IME commit failed (NotWritten) — no clipboard fallback (normal app)")
+                    change(State.Copy(text), 10_000)
+                }
                 WriteResult.Unconfirmed -> notice("入力欄を確認してください")
                 is WriteResult.Inserted -> {
                     val totalMs = SystemClock.elapsedRealtime() - stoppedAtLocal
