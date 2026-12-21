@@ -333,13 +333,11 @@ class FloatingVoiceService : Service() {
         // Auto-clipboard: store text to clipboard (always, for both normal apps and Termux:X11)
         autoClipText(text)
 
-        // Auto-paste: try paste via clipboard (Termux:X11: always attempt commitText/keyEvent fallback)
-        // Normal apps: paste is skipped (clipboard_only default), IME commit below handles input
+        // Termux:X11 mode: clipboard/paste path (preserved as-is for Termux:X11 only)
         val isTermuxX11 = voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)
-        triggerAutoPaste(text)
-
-        // Termux:X11 mode: commit via clipboard as primary path (after autoClip/triggerAutoPaste)
         if (isTermuxX11) {
+            // Termux:X11: always attempt clipboard paste + commitText/keyEvent fallback
+            triggerAutoPaste(text)
             deliverByTermuxX11(text, recognitionMs, destination)
             return
         }
