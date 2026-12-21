@@ -333,8 +333,9 @@ class FloatingVoiceService : Service() {
         // Termux:X11 mode: clipboard/paste path (preserved as-is for Termux:X11 only)
         val isTermuxX11 = voicePrefs.getBoolean(VoiceText.FLOATING_TERMUX_X11_MODE, false)
         if (isTermuxX11) {
-            // Store to clipboard (for copy state display)
-            autoClipText(text)
+            // Always copy to clipboard for Termux:X11 (regardless of paste mode)
+            val clipCopied = VoiceText.copy(this, text)
+            Log.d("HaasDiag", "FloatingVoiceService.deliver: Termux:X11 clipCopied=$clipCopied")
             // Attempt clipboard paste + commitText/keyEvent fallback
             val pasteResult = triggerAutoPasteResult(text)
             // If paste succeeded, show success state (no undo available for paste path)
