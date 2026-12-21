@@ -15,17 +15,25 @@ HaasInputMethodService                                    FloatingVoiceService
   │   • targetパッケージ解決                                             │ • FillerFilter.apply (設定ON時)
   │   • beginCommit(action)                                             │ • lastKnownPkg == "com.termux.x11" 判定
   │   ▼                                                                 ▼
-  │ commitTextDirectly()                                                ▼
-  │   ▼                                                                 通常アプリ
-  │ injectByCommit()               Termux:X11 経路                         │
-  │   (TERMUX_X11_INJECT_MODE=commit)                                  VoiceText.copy(text) — クリップボードに格納
+  │ commitTextDirectly()                                          〔Termux:X11 経路〕
   │   ▼                                                                 │
-  │ connection.commitText(text) — IME に直接入力                         triggerAutoPasteResult(text)
-  │   • finishComposingText() 前の入力クリア                              • クリップボード貼付
-  │   • connection.commitText() 直接入力                                  • 失敗: commitTextViaRawLive
-  │   • IME_STATUS_INSERTED (UI状態)                                     │
-  │                                                                     ▼
-  │                                                                     失敗: VoiceText.copy(text) — クリップボード表示のみ
+  │ injectByCommit()                                          VoiceText.copy(text) — クリップボード格納
+  │   (TERMUX_X11_INJECT_MODE=commit)                       │
+  │   ▼                                                             triggerAutoPasteResult(text)
+  │ connection.commitText(text) — IME に直接入力                   • クリップボード貼付
+  │   • finishComposingText() 前の入力クリア                      • 失敗: commitTextViaRawLive
+  │   • connection.commitText() 直接入力                           │
+  │   • IME_STATUS_INSERTED (UI状態)                       State.Success (貼り付け完了) / State.Writing (クリップ表示のみ)
+
+  │
+  │   ▼                                                    〔通常アプリ 経路〕
+  │ injectByClipboardPaste()                                │
+  │   (TERMUX_X11_INJECT_MODE=clipboard_paste)              DirectEditor.insert(target, text, ...) — IME 直接入力
+  │   ▼                                                             │
+  │   既存クリップを保存                                        State.Copy (クリップ表示) / State.Success (貼り付け完了)
+  │   • clipboard.setPrimaryClip()
+  │   • connection.performContextMenuAction(paste)
+  │   • 500ms後にクリップ復元
 
   ▼
 HaasAccessibilityService (ClipboardPaste 経路)
