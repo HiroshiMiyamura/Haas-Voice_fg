@@ -8,6 +8,7 @@
 - **ディレクトリ境界とパスの意識**: Kotlin コードの編集・検索は必ず `source/android/app/src/` 配下を対象とすること。Rust 側（`source/crates/haas-jni`）との連携部分を触る場合は、必ず JNI インターフェース（`HaasEngine` 等）のシグネチャを `Read` で確認してから実装すること。
 - **既存実装の読み込み**: クラス、メソッド、プロパティを呼び出す際は推測で書かず、必ず対象ファイルおよび呼び出し先の定義ファイルを `Read` または `Grep` で確認してからコードを書くこと。
 - **依存関係の確認**: 外部ライブラリや新しい API を使う前に、`source/android/` 配下の `build.gradle.kts`（または `libs.versions.toml`）を確認し、導入済みの依存関係の範囲内で書くこと。
+- **配送フローの確認**: 音声認識結果の入力配送（Service / AccessibilityService / IME / Receiver / Tile 各経路）を変更・修正する際は、必ず `docs/delivery-flow.md` を確認してから実装すること。
 
 ## 2. import 文の徹底管理（最重要）
 - **先頭行の確認**: `.kt` ファイルを編集する際は、必ずファイルの 1行目〜60行目付近を読み込み、既存の `package` と `import` ブロックを把握すること。
