@@ -213,13 +213,11 @@ class FloatingVoiceService : Service() {
     private fun shouldShow(): Boolean {
         if (quickWord != null) return false
         val direct = HaasAccessibilityService.instance?.takeIf { voicePrefs.getBoolean(VoiceText.DIRECT_CONSENT, false) }
-        val directEditor = direct?.editing?.takeIf { directAllowed }
-        val restricted = direct?.restricted == true
         val result = showFloatingMic(
             inputOnly = showOnlyWhileTyping,
             keyboardVisible = window.keyboardVisible,
-            directEditor = directEditor,
-            restricted = restricted,
+            directEditor = direct?.editing?.takeIf { directAllowed },
+            restricted = direct?.restricted == true,
             unlocked = isDictationUnlocked(),
             voiceKeyboard = HaasInputMethodService.visible,
         )
