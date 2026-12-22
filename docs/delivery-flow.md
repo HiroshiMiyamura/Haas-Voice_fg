@@ -277,3 +277,163 @@ State.Success / State.Writing        State.Copy / State.Success
 | `formatted: String?` (FillerFilter 結果) | null/空文字列のとき `raw` 文字列をそのまま使用 |
 | `originalItem: CharSequence?` (既存クリップ) | null のとき空文字列で復元 |
 | `HaasAccessibilityService.instance` | null のとき AutoPaste 実行せず `"no_editing_target"` を返却 |
+
+## 付録 A: 個人単語登録の仕組みとカスタムフィラー管理の設計案
+
+### A-1. 個人単語登録の保存先・モデル・UI 構成
+
+| 要素 | 詳細 |
+|------|------|
+| **保存先** | `SharedPreferences`（ファイル名: `"voice"`, `MODE_PRIVATE`） |
+| **保存キー** | `VoiceText.WORDS = "words"` |
+| **データ形式** | `Map<String, String>` を `org.json.JSONObject` で JSON シリアライズ |
+| **JSON 構造** | `{"読み": "表記", "読み2": "表記2", ...}` — 扁平なキーバリューペア |
+| **読み / 表記の制約** | 両方 1〜80 文字。`read` ≠ `replacement` の場合のみ保存（同じ値は登録不可） |
+| **辞書優先度** | 標準辞書 < 追加辞書（WordPack） < **個人単語登録**（最高優先、同名キーで上書き） |
+
+**既存 UI フロー:**
+
+```
+MainActivity → wordsBtn 押下
+  │
+  ▼
+VoiceOptions.dictionary()  (activity_main.xml の R.id.wordsBtn 経由)
+  │
+  ▼
+MaterialAlertDialogBuilder.setTitle("個人の単語登録")
+  │
+  ├─ エントリなし → 「追加」ボタンを表示
+  │
+  └─ エントリあり → 一覧表示（`読み → 表記` 形式）
+        │
+        ▼
+      VoiceOptions.edit(entryKey)  または  edit(null)
+        │
+        ▼
+      WordEditor.create(previous)  (MaterialAlertDialog)
+        │
+        ├─ source: 「認識された文字」 (EditText, 80 文字制限)
+        ├─ replacement: 「入力したい表記」 (EditText, 80 文字制限)
+        ├─ 保存 → VoiceText.saveWords()  (既存 Map から削除 → 追加 → 再シリアライズ)
+        └─ 削除 → VoiceText.saveWords()  (キー指定で Map から削除)
+```
+
+**バリデーション（既存）:**
+- 両フィールドとも空文字 → エラー
+- `from` が既存キーと重複 → "すでに登録されています"
+- `from == to` → "違う表記を入力してください"
+- 既存エディトリのキーは削除 → 新しいキーで追加（置換ではなく分離）
+
+### A-2. FillerFilter / formatWithFiller の実装箇所と呼び出し経路
+
+**FillerFilter.kt (L1-90)**
+| 要素 | 詳細 |
+|------|------|
+| `FILLERS` (L22-27) | 文末・句読点後に除去するフィラーワードのハードコード一覧（えーと、あのー、うーん、まあ 他） |
+| `PUNCTUATION_BOUNDARY_FILLERS` (L31-33) | 句読点付きで文中でも除去するワード（あの、、あのー、） |
+| `apply(text: String): String` (L40) | メインエントリ — ループ除去 → 先頭句読点削除 → ログ出力 |
+| `removeBoundaryFillers(text: String)` (L71) | `Regex` で `(^|[。、！！？「\s])(FILLERS)(?=[。、！？「\s]|$)` を除去 |
+| `removePunctuationBoundaryFillers(text: String)` (L81) | 句読点付きフィラーを同じく Regex で除去 |
+| `hasFiller(text: String): Boolean` (L89) | テスト用 — フィラーが含まれるかのみ判定 |
+
+**呼び出し経路:**
+
+| ファイル | 関数 | 行番号 | 条件 | 詳細 |
+|---------|------|--------|------|------|
+| `FloatingVoiceService.kt` | `deliver(raw: String)` | L324-329 | `FLOATING_FILLER_REMOVAL == true` | フローティングマイク経路 |
+| `HaasInputMethodService.kt` | `formatWithFiller(raw: String)` | L657-664 | `FLOATING_FILLER_REMOVAL == true` | IME 共通ヘルパー |
+| | `commitTextDirectly()` | L694 | 上記経由 | 通常アプリ直接入力 |
+| | `injectByCommit()` | L714 | 上記経由 | Termux:X11 commit 注入 |
+| | `injectByClipboardPaste()` | L734 | 同上 | Termux:X11 clipboard 注入 |
+
+**設定の ON/OFF 切り替え:**
+
+| ファイル | 関数 | 行番号 | 内容 |
+|---------|------|--------|------|
+| `MainActivity.kt` | `refresh()` | L474-475 | `fillerRemovalToggle.isChecked` に `FLOATING_FILLER_REMOVAL` の値をバインド |
+| | `openSettingsPage()` | L199-200 | `MaterialSwitch` の `OnCheckedChangeListener` で `FLOATING_FILLER_REMOVAL` に保存 |
+
+### A-3. カスタムフィラーワード管理の設計案
+
+**前提:** 個人単語登録と同じ `SharedPreferences` + `JSONObject` + JSON Map 形式を再利用し、既存データ構造を壊さない方式。
+
+**提案: フィラー専用キー `FILLER_WORDS` を新設する**
+
+既存の `words` キー（個人単語登録）とは別のキー `fillerWords` でフィラーワードを保存。
+
+| 項目 | 既存 | 新設 |
+|------|------|------|
+| **保存キー** | `VoiceText.WORDS = "words"` | `VoiceText.FILLER_WORDS = "filler_words"` |
+| **データ形式** | `Map<String, String>` | `Set<String>` または `List<String>` の JSON |
+| **保存内容** | 読み → 置換表記 | 除去対象のフィラーワード一覧 |
+| **UI** | WordEditor (読み + 表記の 2 フィールド) | 単一リスト（追加・削除・ON/OFF） |
+| **デフォルト** | `{}` (空) | 既存のハードコードされた `FILLERS` 一覧 |
+
+**データ構造の選択肢:**
+
+| 案 | 形式 | メリット | デメリット |
+|----|------|---------|-----------|
+| **A: `Set<String>`** | `["えーと", "あのー", ...]` | 重複なし、検索が高速 | JSON シリアライズで Set → List 変換が必要 |
+| **B: `List<String>`** | `["えーと", "あのー", ...]` | シリアライズが単純 | 重複登録のバリデーションが必要 |
+| **C: `Map<String, Boolean>`** | `{"えーと": true, "あのー": true, "あーと": false}` | 単語ごとの ON/OFF が可能 | 構造が複雑、既存の `words` と同じ形式になる |
+
+**推奨: 案 A (`Set<String>`) + 案 C の要素を組み合わせた折衷案**
+
+```kotlin
+// VoiceText.kt に追加
+const val FILLER_WORDS = "filler_words"
+const val FILLER_DEFAULTS = "filler_defaults"  // デフォルト一覧（変更不可リスト）
+
+// FillerFilter.kt の変更案
+internal object FillerFilter {
+    // 既存のハードコード済みワード（変更不可のベース）
+    private val DEFAULT_FILLERS = listOf(...)  // 既存の FILLERS をリネーム
+
+    // SharedPreferences から読み込むカスタムフィラー（Set<String>）
+    fun loadCustom(context: Context): Set<String> { ... }
+
+    // 保存
+    fun saveCustom(context: Context, words: Set<String>) { ... }
+
+    // 適用: デフォルト + カスタム（カスタムが優先）
+    fun apply(text: String): String { ... }
+}
+```
+
+**UI 構成案:**
+
+```
+MainActivity → fillerRemovalBtn 押下
+  │
+  ▼
+MaterialAlertDialogBuilder.setTitle("フィラー除去ワード管理")
+  │
+  ├─ デフォルトフィラー一覧（変更不可、読み取り専用）
+  │     "えーと", "あのー", "うーん", "まあ" ...
+  │
+  ├─ カスタムフィラー一覧（編集可能）
+  │     + 追加ボタン
+  │     - 削除ボタン（各単語右端）
+  │
+  └─ 保存 → VoiceText.saveFillerWords(customSet)  (SharedPreferences)
+```
+
+**既存データとの互換性:**
+- `words` キーを参照しないため、既存の個人単語登録データに影響なし
+- `FILLER_WORDS` が `null` の場合（未設定）、`DEFAULT_FILLERS` のみを使用
+- `FLOATING_FILLER_REMOVAL = false` の場合、カスタム・デフォルトの両方を無視
+
+**テスト観点:**
+
+| テスト分類 | 内容 |
+|-----------|------|
+| **デフォルトワードの除去** | 既存の `FillerFilterTest` を維持（既存テストが既存デフォルトをテスト） |
+| **カスタムワードの追加** | カスタムフィラーを登録 → 認識結果から除去される |
+| **カスタムワードの削除** | カスタムフィラーを削除 → 除去されなくなる（元の文字列が残る） |
+| **カスタムとデフォルトの重複** | カスタムにデフォルトと同じワードが含まれる → 重複除去されない（Set なので安全） |
+| **空セットの処理** | カスタムフィラーが空（未設定）→ デフォミノみを使用 |
+| **空文字の登録** | 空文字列のカスタムフィラーを登録 → 無視される（バリデーション） |
+| **大文字 / 小文字の区別** | 「えーと」と「EETO」を別ワードとして扱う（日本語固定の場合） |
+| **ループ除去の結合** | デフォルト + カスタムフィラーの組み合わせでループ除去が正しく動作 |
+| **false positive の維持** | 「ちょっと」「なんか」「その」「あと」「一応」は除去されない（既存テストで確認） |
+| **既存 `words` との混在** | 個人単語登録とカスタムフィラーが混在 → 干渉しない（別キー） |
