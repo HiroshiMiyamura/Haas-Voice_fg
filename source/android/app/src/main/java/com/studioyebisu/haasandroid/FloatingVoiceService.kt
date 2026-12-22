@@ -72,6 +72,7 @@ class FloatingVoiceService : Service() {
     }
     private var state: State = State.Idle
     private var active = false
+    private var lastKnownPkg: String? = null
     private var pauseRequested = false
     private var pressedAt = 0L
     private var quickWord: Dialog? = null
@@ -258,12 +259,18 @@ class FloatingVoiceService : Service() {
             if (!it.owner.owns(it.stamp)) it.anchor = null
         }
         window.sync(window.keyboardVisible)
+        val wasHidden = !window.root.isVisible
+        Log.d("HaasDiag", "FloatingVoiceService.syncVisibility: lastKnownPkg=$lastKnownPkg root.isVisible=${window.root.isVisible} active=$active state=$state")
         if (!window.root.isVisible) {
             window.setVisible(true)
             window.root.animate().cancel()
             window.root.scaleX = .94f
             window.root.scaleY = .94f
             window.root.animate().scaleX(1f).scaleY(1f).setDuration(110).start()
+            Log.d("HaasDiag", "FloatingVoiceService.syncVisibility: setVisible(true) (wasHidden=$wasHidden)")
+        } else {
+            Log.d("HaasDiag", "FloatingVoiceService.syncVisibility: root already visible, calling update to re-dock")
+            window.forceUpdate()
         }
     }
 
@@ -335,7 +342,7 @@ class FloatingVoiceService : Service() {
         if (text.isBlank()) return notice("聞き取れませんでした")
 
         // Log target resolution info for debugging
-        val lastKnownPkg = getCurrentActivePackage()
+        lastKnownPkg = getCurrentActivePackage()
         val isTermuxX11 = lastKnownPkg == "com.termux.x11"
         val directTarget = (destination as? Destination.Editable)?.target
         Log.d("HaasDiag", "FloatingVoiceService.deliver: lastKnownPkg=$lastKnownPkg isTermuxX11=$isTermuxX11 target=${directTarget?.javaClass?.simpleName ?: "null"}")

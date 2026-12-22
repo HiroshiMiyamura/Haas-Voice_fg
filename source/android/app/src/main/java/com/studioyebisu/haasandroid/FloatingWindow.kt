@@ -233,6 +233,14 @@ internal class FloatingWindow(private val context: Context, private val onKeyboa
         }
     }
 
+    /** Always re-dock the window (for re-display after cover by another app). */
+    fun forceUpdate() {
+        if (host.isAttachedToWindow) {
+            val currentParams = if (root.visibility == View.VISIBLE) params else hiddenParams
+            manager.updateViewLayout(host, currentParams)
+        }
+    }
+
     fun remove() {
         host.removeCallbacks(reconcileKeyboard)
         legacySensor?.let { sensor ->
