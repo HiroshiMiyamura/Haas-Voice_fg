@@ -269,7 +269,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="56dp"
-                android:background="?attr/selectableItemBackground"
                 android:paddingHorizontal="16dp"
                 android:paddingVertical="9dp"
                 android:orientation="horizontal"
@@ -297,6 +296,15 @@
                     app:trackTint="@color/switch_track"
                     app:thumbTint="@color/switch_thumb" />
             </LinearLayout>
+
+            <TextView android:id="@+id/fillerMgmtBtn"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="54dp" android:layout_marginEnd="16dp" android:layout_marginTop="4dp"
+                android:paddingVertical="6dp" android:paddingStart="4dp" android:paddingEnd="8dp"
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true" android:focusable="true"
+                android:textColor="@color/haas_mint" android:text="@string/home_fillerMgmtBtn"
+                android:textSize="14sp" />
 
             <LinearLayout
                 android:id="@+id/imePickerBtn"

@@ -200,7 +200,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialSwitch>(R.id.fillerRemovalToggle).setOnCheckedChangeListener { _, enabled ->
             voicePrefs.edit().putBoolean(VoiceText.FLOATING_FILLER_REMOVAL, enabled).apply()
         }
-        findViewById<View>(R.id.fillerRemovalBtn).setOnClickListener { showFillerWordManagement() }
+        findViewById<View>(R.id.fillerMgmtBtn).setOnClickListener { showFillerWordManagement() }
         findViewById<View>(R.id.imePickerBtn).setOnClickListener { showImeGuide() }
         findViewById<View>(R.id.wordsBtn).setOnClickListener { VoiceOptions(this, ::refresh).dictionary() }
         findViewById<View>(R.id.options).setOnClickListener { VoiceOptions(this, ::refresh).show() }
@@ -425,11 +425,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showFillerWordManagement() {
         val custom = VoiceText.fillerWords(this).toMutableList()
-        MaterialAlertDialogBuilder(this)
+        // Separate dialog for managing custom fillers
+        val builder = MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.filler_mgmt_title))
             .setMessage(getString(R.string.filler_mgmt_hint))
-            .setPositiveButton(getString(R.string.filler_mgmt_add)) { dialog, _ ->
-                // Quick add dialog
+            .setPositiveButton(getString(R.string.filler_mgmt_add)) { _, _ ->
+                // Add dialog
                 val et = EditText(this).apply {
                     hint = getString(R.string.filler_mgmt_source_hint)
                     setSingleLine(true)
@@ -441,7 +442,7 @@ class MainActivity : AppCompatActivity() {
                     addView(et)
                 }
                 MaterialAlertDialogBuilder(this)
-                    .setTitle("フィラーを追加")
+                    .setTitle(getString(R.string.filler_mgmt_add))
                     .setView(inputLayout)
                     .setNegativeButton("キャンセル", null)
                     .setPositiveButton("追加") { _, _ ->
@@ -452,9 +453,8 @@ class MainActivity : AppCompatActivity() {
                             et.error = getString(R.string.filler_mgmt_error_duplicate)
                         } else {
                             custom.add(from)
-                            VoiceText.saveFillerWords(this@MainActivity, custom)
-                            dialog.dismiss()
-                            refresh()
+                            VoiceText.saveFillerWords(this, custom)
+                            showFillerWordManagement()
                         }
                     }
                     .show()
@@ -463,19 +463,28 @@ class MainActivity : AppCompatActivity() {
                 // Show default fillers (read-only)
                 val defaults = listOf("えーと", "えっと", "えー", "あのー", "あのう", "あー", "うーん", "うんー", "んー", "まあ", "まぁ", "あの、", "あのー、", "あのう、")
                 MaterialAlertDialogBuilder(this)
-                    .setTitle("デフォルトフィラー（変更不可）")
+                    .setTitle(getString(R.string.filler_mgmt_default_title))
                     .setItems(defaults.toTypedArray()) { _, _ -> }
                     .setPositiveButton("閉じる", null)
                     .show()
             }
             .apply {
-                if (custom.isNotEmpty()) {
+                if (custom.isEmpty()) {
+                    setMessage("${getString(R.string.filler_mgmt_hint)}\n\n${getString(R.string.filler_mgmt_empty)}")
+                } else {
                     setItems(custom.toTypedArray()) { dialog, index ->
-                        // Remove the selected item
-                        custom.removeAt(index)
-                        VoiceText.saveFillerWords(this@MainActivity, custom)
-                        dialog.dismiss()
-                        showFillerWordManagement() // Refresh
+                        // Confirmation dialog before delete
+                        val word = custom[index]
+                        MaterialAlertDialogBuilder(this@MainActivity)
+                            .setTitle("このワードを削除しますか？")
+                            .setMessage(word)
+                            .setNegativeButton("キャンセル", null)
+                            .setPositiveButton("削除") { _, _ ->
+                                custom.removeAt(index)
+                                VoiceText.saveFillerWords(this@MainActivity, custom)
+                                showFillerWordManagement() // Refresh
+                            }
+                            .show()
                     }
                 }
             }
