@@ -19,8 +19,11 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.ProgressBar
 import android.util.Log
 import android.widget.RadioGroup
@@ -425,10 +428,40 @@ class MainActivity : AppCompatActivity() {
 
     private fun showFillerWordManagement() {
         val custom = VoiceText.fillerWords(this).toMutableList()
-        // Separate dialog for managing custom fillers
-        val builder = MaterialAlertDialogBuilder(this)
+        val padding = (24 * resources.displayMetrics.density).toInt()
+
+        // Build the list content: "未登録" message or actual words
+        val messages = if (custom.isEmpty()) {
+            arrayOf<String>(getString(R.string.filler_mgmt_empty))
+        } else {
+            custom.toTypedArray()
+        }
+
+        // Create a ListView to show the registered custom fillers
+        val listView = ListView(this).apply {
+            setPadding(padding, padding / 2, padding, 0)
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_list_item_1, messages)
+            if (custom.isNotEmpty()) {
+                onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
+                    // Confirmation dialog before delete
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setTitle("このワードを削除しますか？")
+                        .setMessage(custom[position])
+                        .setNegativeButton("キャンセル", null)
+                        .setPositiveButton("削除") { _, _ ->
+                            custom.removeAt(position)
+                            VoiceText.saveFillerWords(this@MainActivity, custom)
+                            showFillerWordManagement() // Refresh
+                        }
+                        .show()
+                }
+            }
+        }
+
+        // Build the dialog with list + buttons
+        MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.filler_mgmt_title))
-            .setMessage(getString(R.string.filler_mgmt_hint))
+            .setView(listView)
             .setPositiveButton(getString(R.string.filler_mgmt_add)) { _, _ ->
                 // Add dialog
                 val et = EditText(this).apply {
@@ -460,33 +493,12 @@ class MainActivity : AppCompatActivity() {
                     .show()
             }
             .setNeutralButton("デフォルト一覧") { _, _ ->
-                // Show default fillers (read-only)
                 val defaults = listOf("えーと", "えっと", "えー", "あのー", "あのう", "あー", "うーん", "うんー", "んー", "まあ", "まぁ", "あの、", "あのー、", "あのう、")
                 MaterialAlertDialogBuilder(this)
                     .setTitle(getString(R.string.filler_mgmt_default_title))
                     .setItems(defaults.toTypedArray()) { _, _ -> }
                     .setPositiveButton("閉じる", null)
                     .show()
-            }
-            .apply {
-                if (custom.isEmpty()) {
-                    setMessage("${getString(R.string.filler_mgmt_hint)}\n\n${getString(R.string.filler_mgmt_empty)}")
-                } else {
-                    setItems(custom.toTypedArray()) { dialog, index ->
-                        // Confirmation dialog before delete
-                        val word = custom[index]
-                        MaterialAlertDialogBuilder(this@MainActivity)
-                            .setTitle("このワードを削除しますか？")
-                            .setMessage(word)
-                            .setNegativeButton("キャンセル", null)
-                            .setPositiveButton("削除") { _, _ ->
-                                custom.removeAt(index)
-                                VoiceText.saveFillerWords(this@MainActivity, custom)
-                                showFillerWordManagement() // Refresh
-                            }
-                            .show()
-                    }
-                }
             }
             .setNegativeButton("閉じる", null)
             .show()
