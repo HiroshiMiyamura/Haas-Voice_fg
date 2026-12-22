@@ -15,5 +15,7 @@ internal fun showFloatingMic(
 ): Boolean {
     if (!unlocked || restricted || voiceKeyboard) return false
     if (!inputOnly) return true
-    return keyboardVisible && directEditor != false
+    // When inputOnly=true (default), show only when a text field is active
+    // (even if no keyboard is visible, e.g. Chrome's search bar)
+    return directEditor == true || (keyboardVisible && directEditor != false)
 }

@@ -213,7 +213,7 @@ class FloatingVoiceService : Service() {
     private fun shouldShow(): Boolean {
         if (quickWord != null) return false
         val direct = HaasAccessibilityService.instance?.takeIf { voicePrefs.getBoolean(VoiceText.DIRECT_CONSENT, false) }
-        return showFloatingMic(
+        val result = showFloatingMic(
             inputOnly = showOnlyWhileTyping,
             keyboardVisible = window.keyboardVisible,
             directEditor = direct?.editing?.takeIf { directAllowed },
@@ -221,6 +221,8 @@ class FloatingVoiceService : Service() {
             unlocked = isDictationUnlocked(),
             voiceKeyboard = HaasInputMethodService.visible,
         )
+        Log.d("HaasDiag", "FloatingVoiceService.shouldShow: inputOnly=$showOnlyWhileTyping keyboardVisible=${window.keyboardVisible} directEditor=$directEditor restricted=$restricted unlocked=${isDictationUnlocked()} voiceKeyboard=${HaasInputMethodService.visible} result=$result")
+        return result
     }
 
     private fun syncVisibility() {
