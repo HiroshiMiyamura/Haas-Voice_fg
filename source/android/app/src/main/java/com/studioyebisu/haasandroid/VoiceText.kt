@@ -45,6 +45,19 @@ internal object VoiceText {
         context.voicePrefs.edit().putString(WORDS, JSONObject(words).toString()).apply()
     }
 
+    // --- Custom filler word management ---
+    const val FILLER_WORDS = "filler_words"
+
+    /** Load custom filler words as a List<String>. */
+    fun fillerWords(context: Context): List<String> {
+        return FillerFilter.loadCustomFillers(context)
+    }
+
+    /** Save custom filler words (replaces the entire list). */
+    fun saveFillerWords(context: Context, words: List<String>) {
+        FillerFilter.saveCustomFillers(context, words)
+    }
+
     fun format(context: Context, raw: String) =
         format(raw, TechDictionary.current(context), context.voicePrefs.getBoolean(DROP_PERIOD, false))
 

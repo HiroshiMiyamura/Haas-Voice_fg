@@ -657,7 +657,7 @@ class HaasInputMethodService : InputMethodService() {
     private fun formatWithFiller(raw: String): String {
         val formatted = VoiceText.format(this, raw)
         return if (voicePrefs.getBoolean(VoiceText.FLOATING_FILLER_REMOVAL, false)) {
-            FillerFilter.apply(formatted)
+            FillerFilter.apply(this, formatted)
         } else {
             formatted
         }

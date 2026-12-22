@@ -20,6 +20,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.util.Log
 import android.widget.RadioGroup
@@ -199,6 +200,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialSwitch>(R.id.fillerRemovalToggle).setOnCheckedChangeListener { _, enabled ->
             voicePrefs.edit().putBoolean(VoiceText.FLOATING_FILLER_REMOVAL, enabled).apply()
         }
+        findViewById<View>(R.id.fillerRemovalBtn).setOnClickListener { showFillerWordManagement() }
         findViewById<View>(R.id.imePickerBtn).setOnClickListener { showImeGuide() }
         findViewById<View>(R.id.wordsBtn).setOnClickListener { VoiceOptions(this, ::refresh).dictionary() }
         findViewById<View>(R.id.options).setOnClickListener { VoiceOptions(this, ::refresh).show() }
@@ -419,6 +421,66 @@ class MainActivity : AppCompatActivity() {
             dialog.setNeutralButton(spec.neutral.label) { _, _ -> handleImeAction(spec.neutral.action) }
         }
         dialog.show()
+    }
+
+    private fun showFillerWordManagement() {
+        val custom = VoiceText.fillerWords(this).toMutableList()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.filler_mgmt_title))
+            .setMessage(getString(R.string.filler_mgmt_hint))
+            .setPositiveButton(getString(R.string.filler_mgmt_add)) { dialog, _ ->
+                // Quick add dialog
+                val et = EditText(this).apply {
+                    hint = getString(R.string.filler_mgmt_source_hint)
+                    setSingleLine(true)
+                }
+                val inputLayout = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    val pad = (24 * resources.displayMetrics.density).toInt()
+                    setPadding(pad, pad / 2, pad, 0)
+                    addView(et)
+                }
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("フィラーを追加")
+                    .setView(inputLayout)
+                    .setNegativeButton("キャンセル", null)
+                    .setPositiveButton("追加") { _, _ ->
+                        val from = et.text.toString().trim()
+                        if (from.isEmpty()) {
+                            et.error = getString(R.string.filler_mgmt_error_empty)
+                        } else if (custom.contains(from)) {
+                            et.error = getString(R.string.filler_mgmt_error_duplicate)
+                        } else {
+                            custom.add(from)
+                            VoiceText.saveFillerWords(this@MainActivity, custom)
+                            dialog.dismiss()
+                            refresh()
+                        }
+                    }
+                    .show()
+            }
+            .setNeutralButton("デフォルト一覧") { _, _ ->
+                // Show default fillers (read-only)
+                val defaults = listOf("えーと", "えっと", "えー", "あのー", "あのう", "あー", "うーん", "うんー", "んー", "まあ", "まぁ", "あの、", "あのー、", "あのう、")
+                MaterialAlertDialogBuilder(this)
+                    .setTitle("デフォルトフィラー（変更不可）")
+                    .setItems(defaults.toTypedArray()) { _, _ -> }
+                    .setPositiveButton("閉じる", null)
+                    .show()
+            }
+            .apply {
+                if (custom.isNotEmpty()) {
+                    setItems(custom.toTypedArray()) { dialog, index ->
+                        // Remove the selected item
+                        custom.removeAt(index)
+                        VoiceText.saveFillerWords(this@MainActivity, custom)
+                        dialog.dismiss()
+                        showFillerWordManagement() // Refresh
+                    }
+                }
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
     }
 
     private fun chooseVisibility() {

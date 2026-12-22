@@ -323,7 +323,7 @@ class FloatingVoiceService : Service() {
         val destination = (state as? State.Processing)?.destination ?: return
         val text = VoiceText.format(this, raw).let { formatted ->
             if (voicePrefs.getBoolean(VoiceText.FLOATING_FILLER_REMOVAL, false)) {
-                FillerFilter.apply(formatted)
+                FillerFilter.apply(this, formatted)
             } else {
                 formatted
             }
